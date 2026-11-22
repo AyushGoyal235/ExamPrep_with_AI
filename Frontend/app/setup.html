@@ -1,7 +1,156 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Goals — ExamPrepAI</title><link rel="stylesheet" href="css/style.css"></head><body>
-<div class="app-shell"><aside class="sidebar" id="sidebarMount"></aside><main class="main">
-<header class="topbar"><div><div class="eyebrow">PERSONALIZATION</div><h1>Set your learning goals</h1><p class="muted">Tell us what you're preparing for. Your demo plan will adapt to these choices.</p></div><span class="page-icon">◉</span></header>
-<div class="setup-layout"><section class="panel setup-panel"><div class="section-number">01 <span>YOUR PROFILE</span></div><h2>Make this plan yours</h2><p class="muted">Update your details any time. Your progress stays saved in this browser.</p>
-<form id="setupForm" class="form-grid"><label>What should we call you?<input id="studentName" name="studentName" placeholder="Your name" required maxlength="40"></label><label>Primary goal<select id="goal" name="goal"><option value="Placement preparation">Placement preparation</option><option value="Internship preparation">Internship preparation</option><option value="Competitive programming">Competitive programming</option><option value="DSA fundamentals">DSA fundamentals</option></select></label><label>Target date<input id="targetDate" name="targetDate" type="date"></label><label>Daily study time<select id="hours" name="hours"><option value="1">1 hour / day</option><option value="2">2 hours / day</option><option value="3">3 hours / day</option><option value="4">4 hours / day</option><option value="5">5+ hours / day</option></select></label><label class="full-width">Current DSA level<select id="level" name="level"><option value="Beginner">Beginner — learning fundamentals</option><option value="Intermediate">Intermediate — solve easy/medium</option><option value="Advanced">Advanced — focus on hard problems</option></select></label><div class="full-width form-actions"><button class="btn btn-primary" type="submit">Save my goals <span>→</span></button><span id="saveMessage" class="muted"></span></div></form></section>
-<aside class="panel side-tip"><div class="tip-icon">✦</div><h3>Why we ask</h3><p>Personalized learning starts with a clear goal, a realistic daily time budget, and an honest starting point.</p><div class="tip-row"><span>01</span><div><b>Goal-aware</b><small>Keep your preparation focused.</small></div></div><div class="tip-row"><span>02</span><div><b>Time-aware</b><small>Plan around available hours.</small></div></div><div class="tip-row"><span>03</span><div><b>Adaptive</b><small>Use practice results to find weak topics.</small></div></div></aside></div>
-<footer class="footer-note">Demo note: personalization is rule-based in this frontend prototype; no live AI service is connected.</footer></main></div><script src="js/storage.js"></script><script src="data/questions.js"></script><script src="js/setup.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My Learning Profile & Goals — ExamPrepAI</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebarMount"></aside>
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <div class="eyebrow">PERSONALIZATION ENGINE</div>
+            <h1>Personalized Onboarding & Goals</h1>
+            <p class="muted">
+              Configure your preparation target, time budget, and baseline topics. Your adaptive planner and diagnostic assessment calibrate around these choices.
+            </p>
+          </div>
+          <span class="page-icon">◉</span>
+        </header>
+
+        <div class="setup-layout">
+          <section class="panel setup-panel">
+            <div class="section-number">01 <span>YOUR PROFILE</span></div>
+            <h2 id="setupHeading">Make this study plan yours</h2>
+            <p class="muted" id="setupSubtext">
+              Complete your profile below. New students will be guided to a quick 15-question diagnostic assessment to establish topic baselines.
+            </p>
+
+            <form id="setupForm" class="form-grid">
+              <label>
+                What should we call you?
+                <input
+                  id="studentName"
+                  name="studentName"
+                  placeholder="Your full name"
+                  required
+                  minlength="2"
+                  maxlength="60"
+                />
+              </label>
+
+              <label>
+                Primary preparation goal
+                <select id="goal" name="goal" required>
+                  <option value="Placement preparation">Placement preparation</option>
+                  <option value="Internship preparation">Internship preparation</option>
+                  <option value="College examination">College examination</option>
+                  <option value="Competitive programming">Competitive programming</option>
+                  <option value="DSA fundamentals">DSA fundamentals</option>
+                </select>
+              </label>
+
+              <label>
+                Target preparation date
+                <input id="targetDate" name="targetDate" type="date" />
+              </label>
+
+              <label>
+                Daily available study time
+                <select id="hours" name="hours" required>
+                  <option value="1">1 hour / day</option>
+                  <option value="2" selected>2 hours / day</option>
+                  <option value="3">3 hours / day</option>
+                  <option value="4">4 hours / day</option>
+                  <option value="5">5+ hours / day</option>
+                </select>
+              </label>
+
+              <label>
+                Current DSA level
+                <select id="level" name="level" required>
+                  <option value="Beginner">Beginner — learning fundamentals</option>
+                  <option value="Intermediate" selected>Intermediate — solve easy/medium</option>
+                  <option value="Advanced">Advanced — focus on hard problems</option>
+                </select>
+              </label>
+
+              <label>
+                Preferred programming language
+                <select id="preferredLanguage" name="preferredLanguage" required>
+                  <option value="Java" selected>Java</option>
+                  <option value="C++">C++</option>
+                  <option value="Python">Python</option>
+                  <option value="JavaScript">JavaScript</option>
+                  <option value="C">C</option>
+                </select>
+              </label>
+
+              <div class="full-width">
+                <label style="font-weight: 700; margin-bottom: 6px; display: block;">
+                  Topics you have already studied (select all that apply)
+                </label>
+                <div class="topic-chips" id="topicChipsContainer">
+                  <label class="topic-chip"><input type="checkbox" value="Arrays" />Arrays</label>
+                  <label class="topic-chip"><input type="checkbox" value="Strings" />Strings</label>
+                  <label class="topic-chip"><input type="checkbox" value="Hashing" />Hashing</label>
+                  <label class="topic-chip"><input type="checkbox" value="Binary Search" />Binary Search</label>
+                  <label class="topic-chip"><input type="checkbox" value="Linked List" />Linked List</label>
+                  <label class="topic-chip"><input type="checkbox" value="Trees" />Trees</label>
+                  <label class="topic-chip"><input type="checkbox" value="Graphs" />Graphs</label>
+                  <label class="topic-chip"><input type="checkbox" value="Dynamic Programming" />Dynamic Programming</label>
+                </div>
+              </div>
+
+              <div class="full-width form-actions">
+                <button class="btn btn-primary" type="submit" id="submitBtn">
+                  <span id="btnText">Save & Continue to Assessment</span> <span>→</span>
+                </button>
+                <span id="saveMessage" class="muted"></span>
+              </div>
+            </form>
+          </section>
+
+          <aside class="panel side-tip">
+            <div class="tip-icon">✦</div>
+            <h3>Why we personalize</h3>
+            <p>
+              ExamPrepAI does not give one-size-fits-all roadmaps. It aligns your daily goals with your available hours, target timeline, and baseline mastery.
+            </p>
+            <div class="tip-row">
+              <span>01</span>
+              <div>
+                <b>Goal-aware scheduling</b>
+                <small>Tailors focus areas for placements vs exams.</small>
+              </div>
+            </div>
+            <div class="tip-row">
+              <span>02</span>
+              <div>
+                <b>Realistic time budgets</b>
+                <small>Calibrates daily tasks to your hours.</small>
+              </div>
+            </div>
+            <div class="tip-row">
+              <span>03</span>
+              <div>
+                <b>Diagnostic baseline</b>
+                <small>Pinpoints your strengths & weaknesses first.</small>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <footer class="footer-note">
+          ExamPrepAI · Educational SaaS Prototype · Profile data is securely synced with MongoDB.
+        </footer>
+      </main>
+    </div>
+
+    <script src="js/storage.js"></script>
+    <script src="js/setup.js"></script>
+  </body>
+</html>

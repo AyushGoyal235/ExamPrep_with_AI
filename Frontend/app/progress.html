@@ -26,9 +26,9 @@
             <div class="panel-heading">
               <div>
                 <h3>Placement readiness</h3>
-                <p class="muted">Prototype estimate, not a hiring prediction</p>
+                <p class="muted">Based on mastery and practice accuracy</p>
               </div>
-              <span class="pill pill-purple">DEMO SCORE</span>
+              <span class="pill pill-purple">PRACTICE SCORE</span>
             </div>
             <div class="readiness-gauge">
               <div class="gauge-ring" id="gaugeRing">
@@ -80,19 +80,18 @@
               <p class="muted">Most recent activity first</p>
             </div>
             <button id="resetDemo" class="btn btn-outline btn-small">
-              Reset demo data
+              Refresh activity
             </button>
           </div>
           <div id="attemptHistory" class="recent-list"></div>
         </section>
         <footer class="footer-note">
-          Readiness is a simplified educational demo metric; it is not an actual
+          Readiness is a simplified educational metric; it is not an actual
           placement probability.
         </footer>
       </main>
     </div>
     <script src="js/storage.js"></script>
-    <script src="data/questions.js"></script>
     <script src="js/progress.js"></script>
   </body>
 </html>

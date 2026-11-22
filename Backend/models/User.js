@@ -22,6 +22,50 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, "Password is required"],
       select: false
+    },
+    // Personalized Onboarding & Profile Preferences
+    goal: {
+      type: String,
+      enum: [
+        "Placement preparation",
+        "Internship preparation",
+        "College examination",
+        "Competitive programming",
+        "DSA fundamentals"
+      ],
+      default: "Placement preparation"
+    },
+    level: {
+      type: String,
+      enum: ["Beginner", "Intermediate", "Advanced"],
+      default: "Beginner"
+    },
+    dailyHours: {
+      type: Number,
+      min: 1,
+      max: 12,
+      default: 2
+    },
+    targetDate: {
+      type: Date,
+      default: null
+    },
+    preferredLanguage: {
+      type: String,
+      enum: ["Java", "C++", "Python", "JavaScript", "C"],
+      default: "Java"
+    },
+    studiedTopics: {
+      type: [String],
+      default: []
+    },
+    isOnboarded: {
+      type: Boolean,
+      default: false
+    },
+    hasCompletedAssessment: {
+      type: Boolean,
+      default: false
     }
   },
   { timestamps: true }

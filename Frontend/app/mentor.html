@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI DSA Mentor — ExamPrepAI</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebarMount"></aside>
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <div class="eyebrow">PERSONAL DSA HELP</div>
+            <h1>AI DSA Mentor</h1>
+            <p class="muted">Ask for a hint, a topic explanation, or a daily practice plan.</p>
+          </div>
+          <span class="page-icon">✦</span>
+        </header>
+        <section class="panel mentor-panel">
+          <div class="mentor-header">
+            <div>
+              <h3>ExamPrepAI Mentor</h3>
+              <p class="muted">Gemini-powered, with rule-based DSA guidance when unavailable</p>
+            </div>
+            <div class="mentor-header-actions">
+              <span class="pill pill-purple" id="mentorStatus" role="status">CHECKING CONNECTION</span>
+              <button id="newConversationButton" class="btn btn-outline btn-small" type="button">New chat</button>
+            </div>
+          </div>
+          <div id="mentorMessages" class="mentor-messages" aria-live="polite" aria-label="Mentor conversation">
+            <div class="mentor-message mentor-message-assistant" id="mentorWelcome">
+              Hello! Ask me about Arrays, Strings, Binary Search, Trees, Graphs, Dynamic Programming, revisions, or a study plan.
+            </div>
+          </div>
+          <form id="mentorForm" class="mentor-form">
+            <input id="mentorInput" type="text" placeholder="Ask about a DSA topic or study plan..." autocomplete="off" />
+            <button id="mentorSendButton" class="btn btn-primary" type="submit">Send →</button>
+          </form>
+        </section>
+        <footer class="footer-note">Gemini responses can use your topic progress; rule-based guidance is available when Gemini is not configured.</footer>
+      </main>
+    </div>
+    <script src="js/storage.js"></script>
+    <script src="js/mentor.js"></script>
+  </body>
+</html>

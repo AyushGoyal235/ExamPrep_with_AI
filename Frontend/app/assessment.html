@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DSA Diagnostic Assessment — ExamPrepAI</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebarMount"></aside>
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <div class="eyebrow">SKILL BENCHMARK</div>
+            <h1>DSA Diagnostic Assessment</h1>
+            <p class="muted">
+              15 fundamental questions across 8 core DSA topics to assess your strengths and establish your baseline study plan.
+            </p>
+          </div>
+          <span class="page-icon">⚡</span>
+        </header>
+
+        <!-- LOADING STATE -->
+        <div id="loadingState" class="panel assessment-card" style="text-align: center; padding: 60px 20px;">
+          <div style="font-size: 32px; color: var(--purple); margin-bottom: 16px;">↻</div>
+          <h3>Loading Diagnostic Assessment...</h3>
+          <p class="muted">Fetching curated questions from the database...</p>
+        </div>
+
+        <!-- ACTIVE ASSESSMENT VIEW -->
+        <div id="quizContainer" class="assessment-layout hidden">
+          <section class="panel assessment-card">
+            <div class="assessment-header">
+              <div>
+                <span class="section-number">QUESTION <span id="currentQNum">1</span> OF <span id="totalQNum">15</span></span>
+              </div>
+
+              <div class="assessment-progress-wrapper">
+                <div class="assessment-progress-bar">
+                  <div id="progressFill" class="assessment-progress-fill" style="width: 6.6%;"></div>
+                </div>
+              </div>
+
+              <div class="assessment-timer">
+                <span>⏱</span> <span id="timerDisplay">00:00</span>
+              </div>
+            </div>
+
+            <div class="assessment-question-box">
+              <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                <span class="topic-tag" id="qTopic">Arrays</span>
+                <span class="difficulty difficulty-medium" id="qDifficulty">Medium</span>
+              </div>
+              <h2 class="assessment-question-title" id="qTitle">Question Title</h2>
+              <p class="assessment-question-prompt" id="qPrompt">Question prompt statement goes here.</p>
+
+              <div class="assessment-options" id="optionsContainer">
+                <!-- Dynamically populated 4 options -->
+              </div>
+              <div id="questionNavIndicators" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:16px;"></div>
+            </div>
+
+            <div class="assessment-nav">
+              <button id="prevBtn" class="btn btn-outline" disabled>
+                <span>←</span> Previous
+              </button>
+
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <span id="answeredCounter" class="muted" style="font-size: 12px; font-weight: 600;">1 of 15 answered</span>
+                <button id="nextBtn" class="btn btn-primary">
+                  Next <span>→</span>
+                </button>
+                <button id="submitAssessmentBtn" class="btn btn-primary hidden" style="background: var(--green); border-color: var(--green);">
+                  Submit Assessment ✓
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <aside class="panel side-tip">
+            <div class="tip-icon">💡</div>
+            <h3>Assessment Rules</h3>
+            <p>
+              Take your time to think through each question. Answers can be revised at any point before submitting.
+            </p>
+            <div class="tip-row">
+              <span>01</span>
+              <div>
+                <b>No negative marking</b>
+                <small>Attempt every question.</small>
+              </div>
+            </div>
+            <div class="tip-row">
+              <span>02</span>
+              <div>
+                <b>Baseline calibrator</b>
+                <small>Establishes your initial topic mastery.</small>
+              </div>
+            </div>
+            <div class="tip-row">
+              <span>03</span>
+              <div>
+                <b>Smart revision</b>
+                <small>Mistakes are auto-queued for spaced revision.</small>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- RESULTS VIEW -->
+        <div id="resultsContainer" class="hidden">
+          <section class="panel hero-card assessment-result-hero">
+            <div class="hero-copy">
+              <span class="pill pill-light">ASSESSMENT EVALUATION</span>
+              <h2>Diagnostic Complete!</h2>
+              <p id="resultFeedbackText">
+                Your performance baseline has been calculated. We have identified your strong topics and growth areas to personalize your preparation.
+              </p>
+            </div>
+
+            <div class="hero-visual">
+              <div class="hero-stat">
+                <small>Assessment Accuracy</small>
+                <strong id="resultsAccuracy">0<span>%</span></strong>
+                <div class="mini-progress">
+                  <i id="resultsProgressBar" style="width: 0%;"></i>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <nav class="assessment-result-actions" aria-label="Assessment result actions">
+            <button id="retryAssessmentButton" type="button" class="btn btn-primary">Retry Assessment</button>
+            <button id="reviewAnswersButton" type="button" class="btn btn-outline">Review My Answers</button>
+            <button id="viewAssessmentHistoryButton" type="button" class="btn btn-outline">View Assessment History</button>
+            <a href="index.html" class="btn btn-outline">Go to Overview</a>
+          </nav>
+
+          <section class="stats-grid assessment-summary-grid">
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon violet">#</span>
+                <span class="trend">Total</span>
+              </div>
+              <small>Total questions</small>
+              <strong id="statTotalQuestions">15</strong>
+              <div class="stat-foot">In this assessment</div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon green">✓</span>
+                <span class="trend">Correct</span>
+              </div>
+              <small>Correct answers</small>
+              <strong id="statScore">0</strong>
+              <div class="stat-foot">Answers evaluated as correct</div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon orange">!</span>
+                <span class="trend">Incorrect</span>
+              </div>
+              <small>Incorrect answers</small>
+              <strong id="statIncorrect">0</strong>
+              <div class="stat-foot">Questions answered incorrectly</div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon orange">—</span>
+                <span class="trend">Skipped</span>
+              </div>
+              <small>Unanswered</small>
+              <strong id="statUnanswered">0</strong>
+              <div class="stat-foot">Questions left blank</div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon blue">◷</span>
+                <span class="trend">Time</span>
+              </div>
+              <small>Time taken</small>
+              <strong id="statTime">0m 0s</strong>
+              <div class="stat-foot">Across the full assessment</div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon violet">%</span>
+                <span class="trend">Accuracy</span>
+              </div>
+              <small>Overall accuracy</small>
+              <strong id="statAccuracyValue">0%</strong>
+              <div class="stat-foot">Correct answers / total questions</div>
+            </article>
+          </section>
+
+          <section class="assessment-insight-grid">
+            <article class="panel">
+              <h3>Strong topics</h3>
+              <p class="muted">Topics with 70% or higher accuracy</p>
+              <div id="statStrongTopics" class="assessment-topic-badges"></div>
+            </article>
+            <article class="panel">
+              <h3>Weak topics</h3>
+              <p class="muted">Topics to prioritize next</p>
+              <div id="statWeakTopics" class="assessment-topic-badges"></div>
+            </article>
+            <article class="panel">
+              <h3>Recommended next steps</h3>
+              <p id="recommendedNextSteps" class="muted"></p>
+            </article>
+          </section>
+
+          <!-- TOPIC BREAKDOWN -->
+          <section class="panel assessment-topic-breakdown">
+            <div class="panel-heading">
+              <div>
+                <h3>Topic-wise Performance & Initial Mastery</h3>
+                <p class="muted">Calculated baseline from your diagnostic assessment</p>
+              </div>
+              <span class="pill pill-purple">BASELINE SCORE</span>
+            </div>
+            <div id="topicBreakdownContainer" class="mastery-bars" style="margin-top: 20px;"></div>
+          </section>
+
+          <!-- DETAILED REVIEW ACCORDION / LIST -->
+          <section id="assessmentReviewSection" class="panel assessment-review-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Question-by-Question Review</h3>
+                <p class="muted">Explanations and solutions revealed after submission</p>
+              </div>
+            </div>
+            <div id="detailedReviewContainer" style="margin-top: 20px;"></div>
+          </section>
+
+          <section id="assessmentHistorySection" class="panel assessment-history-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Previous assessment attempts</h3>
+                <p class="muted">Your completed attempts are kept separately</p>
+              </div>
+            </div>
+            <div id="assessmentHistoryContainer" style="margin-top:16px;"></div>
+          </section>
+        </div>
+
+        <!-- SUBMIT CONFIRMATION MODAL -->
+        <div id="confirmModal" class="modal hidden">
+          <div class="modal-backdrop" id="modalBackdrop"></div>
+          <section class="modal-card" style="max-width: 480px; padding: 28px;">
+            <h3 style="font: 800 20px Manrope; color: var(--text); margin-bottom: 8px;">
+              Ready to submit assessment?
+            </h3>
+            <p class="muted" id="confirmModalText" style="line-height: 1.6; margin-bottom: 22px;">
+              You have answered 15 of 15 questions. Once submitted, your answers will be evaluated and your personalized DSA baseline will be generated.
+            </p>
+            <div style="display: flex; gap: 12px; justify-content: flex-end;">
+              <button id="cancelModalBtn" class="btn btn-outline">Back to Questions</button>
+              <button id="confirmSubmitBtn" class="btn btn-primary" style="background: var(--green); border-color: var(--green);">
+                Confirm & Submit ✓
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <footer class="footer-note">
+          ExamPrepAI · Diagnostic Assessment · Results persist to your MongoDB account.
+        </footer>
+      </main>
+    </div>
+
+    <script src="js/storage.js"></script>
+    <script src="js/assessment.js"></script>
+  </body>
+</html>

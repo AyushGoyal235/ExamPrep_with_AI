@@ -236,15 +236,17 @@
       <nav class="nav">
         <a class="nav-link ${active === "index" ? "active" : ""}" href="index.html">▦ Overview</a>
         <a class="nav-link ${active === "setup" ? "active" : ""}" href="setup.html">◉ My Goals</a>
+        <a class="nav-link ${active === "assessment" ? "active" : ""}" href="assessment.html">⚡ Diagnostic Assessment</a>
         <a class="nav-link ${active === "practice" ? "active" : ""}" href="practice.html">⌘ Practice DSA</a>
         <a class="nav-link ${active === "planner" ? "active" : ""}" href="planner.html">☷ Study Planner</a>
         <a class="nav-link ${active === "revision" ? "active" : ""}" href="revision.html">↻ Smart Revision <em>${state.revision.length}</em></a>
         <a class="nav-link ${active === "progress" ? "active" : ""}" href="progress.html">▥ Progress & Readiness</a>
+        <a class="nav-link ${active === "mentor" ? "active" : ""}" href="mentor.html">✦ AI DSA Mentor</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="avatar">
           ${escapeHTML(
-            (state.profile.name || "Student")
+            (state.profile.name || "")
               .split(/\s+/)
               .map((x) => x[0])
               .join("")
@@ -253,12 +255,70 @@
           )}
         </div>
         <div>
-          <b>${escapeHTML(state.profile.name || "Student")}</b>
-          <small>Student workspace</small>
+          <b>${escapeHTML(state.profile.name || "Loading...")}</b>
+          <small id="sidebarWorkspace">Loading profile...</small>
         </div>
         <span class="online-dot"></span>
+        <button id="logoutBtn" class="sidebar-logout-btn" title="Logout from ExamPrepAI" aria-label="Logout">⎋</button>
       </div>
     `;
+
+    fetch("/api/revision", { credentials: "same-origin" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Unable to load revision status.");
+        const countElement = el.querySelector(".nav-link em");
+        if (countElement) countElement.textContent = result.data.due.length;
+      })
+      .catch((error) => console.error("Sidebar revision count loading failed:", error));
+
+    fetch("/api/users/me", { credentials: "same-origin" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Unable to load your profile.");
+        if (!result?.data) throw new Error("The profile response was empty.");
+        const name = result.data.name;
+        const avatar = name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+        const nameElement = el.querySelector(".sidebar-bottom b");
+        const avatarElement = el.querySelector(".avatar");
+        const workspaceElement = el.querySelector("#sidebarWorkspace");
+        if (nameElement) nameElement.textContent = name;
+        if (avatarElement) avatarElement.textContent = avatar;
+        if (workspaceElement) workspaceElement.textContent = `${name}'s workspace`;
+      })
+      .catch((error) => {
+        const workspaceElement = el.querySelector("#sidebarWorkspace");
+        if (workspaceElement) workspaceElement.textContent = "Profile unavailable";
+        console.error("Sidebar profile loading failed:", error);
+      });
+
+    bindLogout();
+  }
+
+  function bindLogout() {
+    const btn = document.getElementById("logoutBtn");
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = "true";
+    btn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      try {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          credentials: "same-origin"
+        });
+      } catch (err) {
+        console.error("Logout request failed:", err);
+      } finally {
+        window.location.replace("/");
+      }
+    });
+  }
+
+  // Ensure logout is bound when DOM is ready
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindLogout);
+  } else {
+    setTimeout(bindLogout, 0);
   }
 
   window.ExamStore = {

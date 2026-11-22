@@ -3,7 +3,12 @@ const User = require("../models/User");
 
 async function protect(req, res, next) {
   try {
-    const token = req.cookies.token;
+    let token = req.cookies?.token;
+
+    // Check Authorization: Bearer <token> if cookie is not present
+    if (!token && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
+      token = req.headers.authorization.split(" ")[1];
+    }
 
     if (!token) {
       if (req.originalUrl.startsWith("/api/")) {
@@ -16,7 +21,7 @@ async function protect(req, res, next) {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.userId).select("_id name email");
+    const user = await User.findById(decoded.userId).select("-password");
 
     if (!user) {
       res.clearCookie("token", cookieOptions());
@@ -34,9 +39,10 @@ async function protect(req, res, next) {
   } catch (error) {
     res.clearCookie("token", cookieOptions());
     if (req.originalUrl.startsWith("/api/")) {
+      const isExpired = error.name === "TokenExpiredError";
       return res.status(401).json({
         success: false,
-        message: "Session expired. Please login again."
+        message: isExpired ? "Session expired. Please login again." : "Invalid authentication token. Please login again."
       });
     }
     return res.redirect("/");

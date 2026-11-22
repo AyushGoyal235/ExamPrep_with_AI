@@ -23,7 +23,7 @@
         </header>
         <section class="planner-hero panel">
           <div>
-            <span class="pill pill-purple">RULE-BASED DEMO</span>
+            <span class="pill pill-purple">PERSONALIZED RULES</span>
             <h2>A plan that responds to your practice</h2>
             <p class="muted">
               Generate tasks based on current topic mastery and daily study
@@ -65,6 +65,25 @@
           </div>
           <div id="planTasks" class="plan-tasks"></div>
         </section>
+        <section class="panel plan-panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Recommended LeetCode problems</h3>
+              <p class="muted">Up to three relevant problems for each recorded weak topic. “Mark as Solved” is self-reported and is not verified by LeetCode.</p>
+            </div>
+            <strong id="leetcodeSolvedCount" class="muted">0 solved</strong>
+          </div>
+          <div id="leetcodeRecommendations" class="plan-tasks"></div>
+        </section>
+        <section class="panel plan-panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Previous plans</h3>
+              <p class="muted">Past daily plans remain available</p>
+            </div>
+          </div>
+          <div id="planHistory" class="plan-tasks"></div>
+        </section>
         <div class="two-note">
           <div class="note-box">
             <b>How adaptation works</b>
@@ -74,20 +93,19 @@
             </p>
           </div>
           <div class="note-box">
-            <b>Prototype limitation</b>
+            <b>How tasks are saved</b>
             <p>
-              Task generation uses transparent rules and sample content; live
-              AI-generated plans are future scope.
+              Generated tasks and task completion status are stored with today's
+              study plan in MongoDB.
             </p>
           </div>
         </div>
         <footer class="footer-note">
-          Tasks are saved locally in this browser.
+          Tasks are saved in MongoDB.
         </footer>
       </main>
     </div>
     <script src="js/storage.js"></script>
-    <script src="data/questions.js"></script>
     <script src="js/planner.js"></script>
   </body>
 </html>

@@ -10,6 +10,15 @@ const cookieParser = require("cookie-parser");
 const authRoutes = require("./routes/authRoutes");
 const { protect } = require("./middleware/authMiddleware");
 const userDataRoutes = require("./routes/userDataRoutes");
+const userRoutes = require("./routes/userRoutes");
+const assessmentRoutes = require("./routes/assessmentRoutes");
+const questionRoutes = require("./routes/questionRoutes");
+const attemptRoutes = require("./routes/attemptRoutes");
+const topicRoutes = require("./routes/topicRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
+const studyPlanRoutes = require("./routes/studyPlanRoutes");
+const revisionRoutes = require("./routes/revisionRoutes");
+const mentorRoutes = require("./routes/mentorRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -40,11 +49,20 @@ app.use(
 
 
 app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/assessment", assessmentRoutes);
+app.use("/api/questions", questionRoutes);
+app.use("/api/attempts", attemptRoutes);
 app.use("/api/user-data", userDataRoutes);
+app.use("/api/topics", topicRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/study-plan", studyPlanRoutes);
+app.use("/api/revision", revisionRoutes);
+app.use("/api/ai", mentorRoutes);
 
-// Protected demo page. Keep dashboard.html outside the public folder.
+// Protected dashboard redirect. Takes authenticated user directly to the student workspace.
 app.get("/dashboard", protect, (req, res) => {
-  res.sendFile(path.join(__dirname, "views", "dashboard.html"));
+  res.redirect("/app/");
 });
 
 app.get("/api/health", (req, res) => {

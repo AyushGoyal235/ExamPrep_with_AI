@@ -5,7 +5,12 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "seed": "node scripts/seed.js",
+    "migrate": "node scripts/migrateStudentData.js",
+    "test:phase2": "node tests/phase2_auth_isolation.test.js",
+    "test:phase3": "node tests/phase3_onboarding_assessment.test.js",
+    "test:phase4": "node tests/phase4_practice.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

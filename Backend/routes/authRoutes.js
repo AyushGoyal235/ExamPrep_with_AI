@@ -12,8 +12,25 @@ function createToken(userId) {
   });
 }
 
-// POST /api/auth/signup
-router.post("/signup", async (req, res) => {
+function formatSafeUser(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    goal: user.goal || "Placement preparation",
+    level: user.level || "Beginner",
+    dailyHours: user.dailyHours || 2,
+    targetDate: user.targetDate || null,
+    preferredLanguage: user.preferredLanguage || "Java",
+    studiedTopics: user.studiedTopics || [],
+    isOnboarded: Boolean(user.isOnboarded),
+    hasCompletedAssessment: Boolean(user.hasCompletedAssessment),
+    createdAt: user.createdAt
+  };
+}
+
+// Handler for both /register and /signup
+async function handleSignup(req, res) {
   try {
     const { name, email, password } = req.body;
 
@@ -68,17 +85,19 @@ router.post("/signup", async (req, res) => {
       password: hashedPassword
     });
 
+    const token = createToken(user._id.toString());
+    res.cookie("token", token, {
+      ...cookieOptions(),
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+
     return res.status(201).json({
       success: true,
       message: "Account created successfully.",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email
-      }
+      token,
+      user: formatSafeUser(user)
     });
   } catch (error) {
-    // Handles a duplicate-email race condition (MongoDB unique index).
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
@@ -91,15 +110,25 @@ router.post("/signup", async (req, res) => {
       message: "Server error while creating account."
     });
   }
-});
+}
+
+// POST /api/auth/register (Standard REST Endpoint)
+router.post("/register", handleSignup);
+
+// POST /api/auth/signup (Backward-Compatible Alias)
+router.post("/signup", handleSignup);
 
 // POST /api/auth/login
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (typeof email !== "string" || typeof password !== "string" ||
-        !email.trim() || !password) {
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please enter email and password."
@@ -134,11 +163,8 @@ router.post("/login", async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Login successful.",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email
-      }
+      token,
+      user: formatSafeUser(user)
     });
   } catch (error) {
     console.error("Login error:", error);
@@ -153,11 +179,7 @@ router.post("/login", async (req, res) => {
 router.get("/me", protect, (req, res) => {
   res.json({
     success: true,
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email
-    }
+    user: formatSafeUser(req.user)
   });
 });
 

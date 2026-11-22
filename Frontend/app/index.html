@@ -29,6 +29,10 @@
             <span>◉</span> My Goals
           </a>
 
+          <a class="nav-link" href="assessment.html">
+            <span>⚡</span> Diagnostic Assessment
+          </a>
+
           <a class="nav-link" href="practice.html">
             <span>⌘</span> Practice DSA
           </a>
@@ -45,17 +49,21 @@
           <a class="nav-link" href="progress.html">
             <span>▥</span> Progress & Readiness
           </a>
+          <a class="nav-link" href="mentor.html">
+            <span>✦</span> AI DSA Mentor
+          </a>
         </nav>
 
         <div class="sidebar-bottom">
           <div class="avatar">AG</div>
 
           <div>
-            <b id="sidebarName">Student</b>
+            <b id="sidebarName">Loading...</b>
             <small>Student workspace</small>
           </div>
 
           <span class="online-dot"></span>
+          <button id="logoutBtn" class="sidebar-logout-btn" title="Logout from ExamPrepAI" aria-label="Logout">⎋</button>
         </div>
       </aside>
 
@@ -63,7 +71,7 @@
         <header class="topbar">
           <div>
             <div class="eyebrow">YOUR LEARNING SPACE</div>
-            <h1 id="greeting">Ayush Goyal</h1>
+            <h1 id="greeting">Loading...</h1>
             <p class="muted">
               A focused plan for your next step in DSA.
             </p>
@@ -177,7 +185,7 @@
               <span>
                 <i class="legend-dot dot-violet"></i> Mastery score
               </span>
-              <span class="muted">Prototype estimate</span>
+              <span class="muted">Live MongoDB score</span>
             </div>
           </article>
 
@@ -197,6 +205,24 @@
               Open study planner →
             </a>
           </article>
+        </section>
+
+        <section class="panel" id="howToUsePanel" style="margin-bottom:24px;">
+          <div class="panel-heading">
+            <div>
+              <h3>How to use ExamPrepAI</h3>
+              <p class="muted">A simple seven-step learning workflow</p>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+            <div class="note-box"><b>1. Get a baseline</b><p>Complete the diagnostic assessment.</p></div>
+            <div class="note-box"><b>2. Find weak topics</b><p>Review strengths and growth areas.</p></div>
+            <div class="note-box"><b>3. Practice</b><p>Solve easy and medium questions.</p></div>
+            <div class="note-box"><b>4. Follow the plan</b><p>Complete today's study tasks.</p></div>
+            <div class="note-box"><b>5. Revise mistakes</b><p>Review incorrectly answered questions.</p></div>
+            <div class="note-box"><b>6. Track progress</b><p>Check accuracy and mastery.</p></div>
+            <div class="note-box"><b>7. Ask the mentor</b><p>Use the DSA Mentor for doubts.</p></div>
+          </div>
         </section>
 
         <section class="panel activity-panel">
@@ -221,7 +247,6 @@
     </div>
 
     <script src="js/storage.js"></script>
-    <script src="data/questions.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>

@@ -142,12 +142,14 @@ button {
     display:block
 }
 .sidebar-bottom b {
-    font-size:20px
+    font-size: 14px;
+    white-space: nowrap;
 }
 .sidebar-bottom small {
-    font-size:15px;
-    color:var(--muted);
-    margin-top:3px
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+    white-space: nowrap;
 }
 .online-dot {
     width:7px;

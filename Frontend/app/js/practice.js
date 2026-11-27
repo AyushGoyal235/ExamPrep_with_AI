@@ -7,6 +7,9 @@
   let mcqDebounce = null;
   let codingDebounce = null;
   let currentMode = "coding";
+  const pageSize = 6;
+  let codingPage = 1;
+  let mcqPage = 1;
 
   function syncModeUrl(mode) {
     const params = new URLSearchParams(location.search);
@@ -30,6 +33,45 @@
     if (updateUrl) syncModeUrl(currentMode);
   }
 
+  function renderPagination(id, page, totalPages, onPageChange) {
+    const container = $(id);
+    if (totalPages <= 1) {
+      container.innerHTML = "";
+      container.hidden = true;
+      return;
+    }
+
+    const visiblePages = new Set([1, totalPages]);
+    for (let number = Math.max(2, page - 1); number <= Math.min(totalPages - 1, page + 1); number++) {
+      visiblePages.add(number);
+    }
+    const pages = Array.from(visiblePages).sort((a, b) => a - b);
+    const pageButtons = [];
+    pages.forEach((number, index) => {
+      if (index > 0 && number - pages[index - 1] > 1) {
+        pageButtons.push(`<span class="pagination-ellipsis" aria-hidden="true">…</span>`);
+      }
+      pageButtons.push(`
+        <button class="btn btn-outline btn-small pagination-button" type="button"
+          data-page="${number}" aria-label="Page ${number}" ${number === page ? 'aria-current="page"' : ""}>
+          ${number}
+        </button>
+      `);
+    });
+
+    container.hidden = false;
+    container.innerHTML = `
+      <button class="btn btn-outline btn-small pagination-button" type="button"
+        data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>Previous</button>
+      ${pageButtons.join("")}
+      <button class="btn btn-outline btn-small pagination-button" type="button"
+        data-page="${page + 1}" ${page === totalPages ? "disabled" : ""}>Next</button>
+    `;
+    container.querySelectorAll("[data-page]").forEach((button) => {
+      button.addEventListener("click", () => onPageChange(Number(button.dataset.page)));
+    });
+  }
+
   async function renderCoding() {
     const params = new URLSearchParams({
       topic: $("codingTopicFilter").value,
@@ -37,6 +79,8 @@
       status: $("codingStatusFilter").value,
       search: $("codingSearchInput").value.trim()
     });
+    $("codingPagination").innerHTML = "";
+    $("codingPagination").hidden = true;
     $("codingQuestionList").innerHTML = `<div class="empty-state"><p>Loading coding questions...</p></div>`;
     try {
       const response = await fetch(`/api/questions/leetcode/bank?${params}`, { credentials: "same-origin" });
@@ -44,11 +88,21 @@
       if (!response.ok) throw new Error(result.message || "Unable to load coding questions.");
       $("codingQuestionCount").textContent = `${result.total} questions`;
 
-      if (!result.data.length) {
+      const questions = result.data;
+      const totalPages = Math.ceil(questions.length / pageSize);
+      codingPage = Math.min(codingPage, totalPages || 1);
+      renderPagination("codingPagination", codingPage, totalPages, (page) => {
+        codingPage = page;
+        renderCoding();
+      });
+
+      if (!questions.length) {
+        codingPage = 1;
         $("codingQuestionList").innerHTML = `<div class="empty-state"><b>No coding questions match these filters</b></div>`;
         return;
       }
-      $("codingQuestionList").innerHTML = result.data.map((problem) => `
+      const pageQuestions = questions.slice((codingPage - 1) * pageSize, codingPage * pageSize);
+      $("codingQuestionList").innerHTML = pageQuestions.map((problem) => `
         <article class="question-card ${problem.status === "solved" ? "task-done" : ""}">
           <div class="question-card-top">
             <div style="display:flex;gap:8px;align-items:center;">
@@ -81,6 +135,8 @@
         });
       });
     } catch (error) {
+      $("codingPagination").innerHTML = "";
+      $("codingPagination").hidden = true;
       $("codingQuestionList").innerHTML = `<div class="empty-state"><b>Could not load coding questions</b><p>${S.escapeHTML(error.message)}</p></div>`;
     }
   }
@@ -100,16 +156,31 @@
 
   async function renderMcqs() {
     const params = new URLSearchParams();
+    params.set("page", String(mcqPage));
+    params.set("limit", String(pageSize));
     if ($("topicFilter").value !== "All topics") params.set("topic", $("topicFilter").value);
     if ($("difficultyFilter").value !== "All levels") params.set("difficulty", $("difficultyFilter").value);
     if ($("statusFilter").value !== "all") params.set("status", $("statusFilter").value);
     if ($("searchInput").value.trim()) params.set("search", $("searchInput").value.trim());
+    $("mcqPagination").innerHTML = "";
+    $("mcqPagination").hidden = true;
     $("questionList").innerHTML = `<div class="empty-state"><p>Loading concept MCQs...</p></div>`;
     try {
       const response = await fetch(`/api/questions?${params}`, { credentials: "same-origin" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Unable to load MCQs.");
-      $("questionCount").textContent = `${result.total} questions`;
+      const totalCount = Number(result.total) || 0;
+      $("questionCount").textContent = `${totalCount} questions`;
+      const totalPages = Math.max(1, Number(result.totalPages) || Math.ceil(totalCount / pageSize));
+      if (totalCount > 0 && mcqPage > totalPages) {
+        mcqPage = totalPages;
+        return renderMcqs();
+      }
+      if (totalCount === 0) mcqPage = 1;
+      renderPagination("mcqPagination", mcqPage, totalCount > 0 ? totalPages : 0, (page) => {
+        mcqPage = page;
+        renderMcqs();
+      });
       if (!result.data.length) {
         $("questionList").innerHTML = `<div class="empty-state"><b>No MCQs match these filters</b></div>`;
         return;
@@ -126,6 +197,8 @@
       `).join("");
       document.querySelectorAll("[data-mcq-id]").forEach((card) => card.addEventListener("click", () => openMcq(card.dataset.mcqId)));
     } catch (error) {
+      $("mcqPagination").innerHTML = "";
+      $("mcqPagination").hidden = true;
       $("questionList").innerHTML = `<div class="empty-state"><b>Could not load MCQs</b><p>${S.escapeHTML(error.message)}</p></div>`;
     }
   }
@@ -188,16 +261,25 @@
   $("codingTab").addEventListener("click", () => setMode("coding"));
   $("mcqTab").addEventListener("click", () => setMode("mcqs"));
   $("codingTopicFilter").addEventListener("change", () => {
+    codingPage = 1;
     syncModeUrl("coding");
     renderCoding();
   });
-  ["codingDifficultyFilter", "codingStatusFilter"].forEach((id) => $(id).addEventListener("change", renderCoding));
+  ["codingDifficultyFilter", "codingStatusFilter"].forEach((id) => $(id).addEventListener("change", () => {
+    codingPage = 1;
+    renderCoding();
+  }));
   $("codingSearchInput").addEventListener("input", () => {
+    codingPage = 1;
     clearTimeout(codingDebounce);
     codingDebounce = setTimeout(renderCoding, 250);
   });
-  ["topicFilter", "difficultyFilter", "statusFilter"].forEach((id) => $(id).addEventListener("change", renderMcqs));
+  ["topicFilter", "difficultyFilter", "statusFilter"].forEach((id) => $(id).addEventListener("change", () => {
+    mcqPage = 1;
+    renderMcqs();
+  }));
   $("searchInput").addEventListener("input", () => {
+    mcqPage = 1;
     clearTimeout(mcqDebounce);
     mcqDebounce = setTimeout(renderMcqs, 250);
   });

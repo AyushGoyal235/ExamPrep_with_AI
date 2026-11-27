@@ -1022,6 +1022,35 @@ button {
     grid-template-columns:1fr 1fr;
     gap:13px
 }
+.practice-pagination {
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-top:16px
+}
+.practice-pagination[hidden] {
+    display:none
+}
+.practice-pagination .pagination-button {
+    min-width:34px;
+    justify-content:center;
+    padding:6px 9px
+}
+.practice-pagination .pagination-button[aria-current="page"] {
+    border-color:var(--purple);
+    background:var(--purple);
+    color:#fff
+}
+.practice-pagination .pagination-button:disabled {
+    cursor:not-allowed;
+    opacity:.5
+}
+.pagination-ellipsis {
+    padding:0 3px;
+    color:var(--muted)
+}
 .question-card {
     display:block;
     text-align:left;

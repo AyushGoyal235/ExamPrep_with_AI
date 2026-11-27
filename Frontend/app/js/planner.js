@@ -12,12 +12,16 @@
   async function loadPlan(date = selectedPlanDate, versionIndex = null) {
     selectedPlanDate = date;
     selectedPlanVersion = versionIndex;
+    $("hoursSummary").textContent = "Loading...";
     try {
-      const profileResponse = await fetch("/api/users/me", { credentials: "same-origin" });
+      const profileResponse = await fetch("/api/users/me", {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
       if (!profileResponse.ok) throw new Error("Unable to load your saved My Goals profile.");
       const profileResult = await profileResponse.json();
       currentProfile = profileResult.data;
-      $("hoursSummary").textContent = `${currentProfile.dailyHours || 2} hrs`;
+      $("hoursSummary").textContent = `${currentProfile.dailyHours} hrs`;
       $("generatePlan").disabled = !currentProfile.targetDate;
       $("generatePlan").title = currentProfile.targetDate ? "" : "Set a target date in My Goals first.";
 
@@ -135,8 +139,7 @@
     const done = tasks.filter((task) => task.done).length;
     const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
     const plannedMinutes = tasks.reduce((sum, task) => sum + (Number(task.minutes) || 0), 0);
-    const dailyBudgetMinutes = Math.round((plan?.dailyHours || currentProfile?.dailyHours || 0) * 60);
-    if (plan?.dailyHours) $("hoursSummary").textContent = `${plan.dailyHours} hrs`;
+    const dailyBudgetMinutes = Math.round(Number(currentProfile.dailyHours) * 60);
     $("taskSummary").textContent = tasks.length;
     $("completedSummary").textContent = done;
     $("completionSummary").textContent = pct + "%";
@@ -213,5 +216,8 @@
   }
 
   $("generatePlan").addEventListener("click", generate);
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) loadPlan();
+  });
   loadPlan();
 })();

@@ -5,15 +5,21 @@
   const today = new Date().toISOString().split("T")[0];
   let selectedPlanDate = today;
   let selectedPlanVersion = null;
+  let currentProfile = null;
+  const practiceUrl = (topic) =>
+    `practice.html?mode=coding&topic=${encodeURIComponent(topic)}`;
 
   async function loadPlan(date = selectedPlanDate, versionIndex = null) {
     selectedPlanDate = date;
     selectedPlanVersion = versionIndex;
     try {
       const profileResponse = await fetch("/api/users/me", { credentials: "same-origin" });
-      const profileResult = profileResponse.ok ? await profileResponse.json() : null;
-      $("hoursSummary").textContent =
-        (profileResult?.data?.dailyHours || 2) + " hrs";
+      if (!profileResponse.ok) throw new Error("Unable to load your saved My Goals profile.");
+      const profileResult = await profileResponse.json();
+      currentProfile = profileResult.data;
+      $("hoursSummary").textContent = `${currentProfile.dailyHours || 2} hrs`;
+      $("generatePlan").disabled = !currentProfile.targetDate;
+      $("generatePlan").title = currentProfile.targetDate ? "" : "Set a target date in My Goals first.";
 
       const response = await fetch(`/api/study-plan?date=${encodeURIComponent(selectedPlanDate)}`, {
         credentials: "same-origin"
@@ -88,7 +94,7 @@
     }
 
     async function loadLeetCodeRecommendations() {
-      const container = $("leetcodeRecommendations");
+      const container = $("weakTopics");
       if (!container) return;
       try {
         const response = await fetch("/api/study-plan/leetcode/recommendations", {
@@ -97,44 +103,26 @@
         if (!response.ok) throw new Error("Unable to load LeetCode recommendations.");
         const result = await response.json();
         const data = result.data;
-        $("leetcodeSolvedCount").textContent = `${data.solvedCount} self-reported solved`;
 
-        container.innerHTML = data.recommendations.length
-          ? data.recommendations.map((problem) => `
-              <article class="plan-task ${problem.status === "solved" ? "task-done" : ""}">
-                <span class="plan-task-number">${problem.status === "solved" ? "✓" : "↗"}</span>
+        const renderTopics = (topics, weak) => topics.length
+          ? topics.map((item) => `
+              <article class="plan-task topic-recommendation-group">
                 <span class="plan-task-copy">
-                  <b>${S.escapeHTML(problem.title)}</b>
-                  <small>${S.escapeHTML(problem.topic)} · ${S.escapeHTML(problem.difficulty)}</small>
+                  <b>${S.escapeHTML(item.topic)} <span class="solved-badge">${weak ? "Weak" : "Additional Practice"}</span></b>
+                  <small>${S.escapeHTML([
+                    item.masteryScore !== null ? `Mastery ${item.masteryScore}%` : null,
+                    item.accuracy !== null ? `Accuracy ${item.accuracy}%` : null
+                  ].filter(Boolean).join(" · "))}</small>
                 </span>
-                <span style="display:flex;gap:8px;align-items:center;">
-                  <a class="btn btn-outline btn-small" href="${S.escapeHTML(problem.url)}" target="_blank" rel="noopener noreferrer">Open LeetCode</a>
-                  ${problem.status === "solved"
-                    ? `<button class="btn btn-small" data-leetcode-status="${S.escapeHTML(problem.slug)}" data-status="pending">Mark as Pending</button>`
-                    : `<button class="btn btn-primary btn-small" data-leetcode-status="${S.escapeHTML(problem.slug)}" data-status="solved">Mark as Solved</button>`}
-                </span>
+                <a class="btn ${weak ? "btn-primary" : "btn-outline"} btn-small" href="${practiceUrl(item.topic)}">Practice Now</a>
               </article>
             `).join("")
-          : `<div class="empty-state compact-empty">No recorded weak topics yet. Complete the Diagnostic Assessment to get topic-matched recommendations.</div>`;
+          : "";
 
-        container.querySelectorAll("[data-leetcode-status]").forEach((button) => {
-          button.addEventListener("click", async () => {
-            button.disabled = true;
-            try {
-              const updateResponse = await fetch(`/api/study-plan/leetcode/${encodeURIComponent(button.dataset.leetcodeStatus)}/status`, {
-                method: "PATCH",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ status: button.dataset.status })
-              });
-              if (!updateResponse.ok) throw new Error("Unable to update this problem's status.");
-              await loadLeetCodeRecommendations();
-            } catch (error) {
-              alert(error.message);
-              button.disabled = false;
-            }
-          });
-        });
+        container.innerHTML = renderTopics(data.weakTopics, true)
+          || `<div class="empty-state compact-empty">No weak topics are supported by the current assessment, mastery, or coding-practice data.</div>`;
+        $("additionalTopics").innerHTML = renderTopics(data.additionalTopics, false)
+          || `<div class="empty-state compact-empty">No topics currently show partial understanding in the available assessment or coding-practice data.</div>`;
       } catch (error) {
         container.innerHTML =
           `<div class="empty-state compact-empty">${S.escapeHTML(error.message)}</div>`;
@@ -146,6 +134,8 @@
     const tasks = plan?.tasks || [];
     const done = tasks.filter((task) => task.done).length;
     const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+    const plannedMinutes = tasks.reduce((sum, task) => sum + (Number(task.minutes) || 0), 0);
+    const dailyBudgetMinutes = Math.round((plan?.dailyHours || currentProfile?.dailyHours || 0) * 60);
     if (plan?.dailyHours) $("hoursSummary").textContent = `${plan.dailyHours} hrs`;
     $("taskSummary").textContent = tasks.length;
     $("completedSummary").textContent = done;
@@ -153,15 +143,17 @@
     $("planDescription").textContent = tasks.length
       ? plan.archived
         ? `Read-only saved version ${plan.versionNumber} for ${selectedPlanDate}.`
-        : `Plan for ${selectedPlanDate}, focused on weaker topics and mistakes.`
+        : `Today: ${plannedMinutes} of ${dailyBudgetMinutes} available minutes · Focused on assessed needs and mistakes.`
       : selectedPlanDate === today
-        ? "Generate a plan to begin."
+        ? currentProfile?.targetDate
+          ? "No saved tasks for today. Generate a schedule using your saved goals."
+          : "Set a target date in My Goals before generating a deadline-based schedule."
         : `There is no saved plan for ${selectedPlanDate}.`;
 
     if (!tasks.length) {
       $("planTasks").innerHTML =
-        `<div class="empty-state"><div class="empty-icon">☷</div><b>${selectedPlanDate === today ? "Your personalized plan is ready" : "No tasks saved for this day"}</b><p>${selectedPlanDate === today ? "Generate tasks based on your current mastery and revision queue." : "Previous plans remain available in the history list."}</p>${selectedPlanDate === today ? `<button class="btn btn-primary" id="emptyGenerate">Generate my plan →</button>` : ""}</div>`;
-      if (selectedPlanDate === today) $("emptyGenerate").addEventListener("click", generate);
+        `<div class="empty-state"><div class="empty-icon">☷</div><b>${selectedPlanDate === today ? "Your personalized plan is ready" : "No tasks saved for this day"}</b><p>${selectedPlanDate === today ? currentProfile?.targetDate ? "Generate tasks within your saved deadline and daily study hours." : "Set your deadline and available time in My Goals to create a schedule." : "Previous plans remain available in the history list."}</p>${selectedPlanDate === today ? currentProfile?.targetDate ? `<button class="btn btn-primary" id="emptyGenerate">Generate my plan →</button>` : `<a class="btn btn-primary" href="setup.html">Open My Goals →</a>` : ""}</div>`;
+      if (selectedPlanDate === today && currentProfile?.targetDate) $("emptyGenerate").addEventListener("click", generate);
       return;
     }
 
@@ -169,7 +161,8 @@
       `<label class="plan-task ${task.done ? "task-done" : ""}">
         <input type="checkbox" data-task="${S.escapeHTML(task.id)}" ${task.done ? "checked" : ""} ${plan.archived ? "disabled" : ""}>
         <span class="plan-task-number">${String(i + 1).padStart(2, "0")}</span>
-        <span class="plan-task-copy"><b>${S.escapeHTML(task.title)}</b><small>${S.escapeHTML(task.topic)} · ${task.minutes} minutes</small></span>
+        <span class="plan-task-copy"><b>${S.escapeHTML(task.title)}</b><small>${S.escapeHTML(task.topic)} · ${task.minutes} minutes · Priority ${S.escapeHTML(task.priority || "medium")}</small><small>${S.escapeHTML(task.instructions || "")}</small></span>
+        ${task.leetcodeUrl ? `<a class="btn btn-outline btn-small" href="${S.escapeHTML(task.leetcodeUrl)}" target="_blank" rel="noopener noreferrer">Start / Continue</a>` : ""}
         <span class="task-status">${task.done ? "Completed" : "To do"}</span>
       </label>`
     ).join("");
@@ -194,6 +187,10 @@
   }
 
   async function generate(event) {
+    if (!currentProfile?.targetDate) {
+      alert("Set a target date in My Goals before generating your study plan.");
+      return;
+    }
     selectedPlanDate = today;
     selectedPlanVersion = null;
     const button = event?.currentTarget;

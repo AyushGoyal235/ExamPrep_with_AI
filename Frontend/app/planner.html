@@ -56,7 +56,7 @@
         <section class="panel plan-panel">
           <div class="panel-heading">
             <div>
-              <h3>Your study tasks</h3>
+              <h3>Your Study Tasks</h3>
               <p class="muted" id="planDescription">
                 Generate a plan to begin.
               </p>
@@ -68,12 +68,17 @@
         <section class="panel plan-panel">
           <div class="panel-heading">
             <div>
-              <h3>Recommended LeetCode problems</h3>
-              <p class="muted">Up to three relevant problems for each recorded weak topic. “Mark as Solved” is self-reported and is not verified by LeetCode.</p>
+              <h3>Weak Topics</h3>
+              <p class="muted">Priority topics identified from assessment, mastery and practice data.</p>
             </div>
-            <strong id="leetcodeSolvedCount" class="muted">0 solved</strong>
           </div>
-          <div id="leetcodeRecommendations" class="plan-tasks"></div>
+          <div id="weakTopics" class="plan-tasks"></div>
+        </section>
+        <section class="panel plan-panel">
+          <div class="panel-heading">
+            <div><h3>Additional Practice</h3><p class="muted">Topics with partial understanding that need more practice.</p></div>
+          </div>
+          <div id="additionalTopics" class="plan-tasks"></div>
         </section>
         <section class="panel plan-panel">
           <div class="panel-heading">

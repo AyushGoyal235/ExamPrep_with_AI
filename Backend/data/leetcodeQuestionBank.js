@@ -7,6 +7,7 @@ const bank = [
   { topic: "Arrays", difficulty: "Medium", slug: "maximum-subarray", title: "Maximum Subarray" },
   { topic: "Arrays", difficulty: "Medium", slug: "product-of-array-except-self", title: "Product of Array Except Self" },
   { topic: "Arrays", difficulty: "Medium", slug: "3sum", title: "3Sum" },
+  { topic: "Arrays", difficulty: "Medium", slug: "4sum", title: "4Sum" },
   { topic: "Arrays", difficulty: "Medium", slug: "rotate-array", title: "Rotate Array" },
   { topic: "Arrays", difficulty: "Medium", slug: "subarray-sum-equals-k", title: "Subarray Sum Equals K" },
   { topic: "Arrays", difficulty: "Hard", slug: "trapping-rain-water", title: "Trapping Rain Water" },

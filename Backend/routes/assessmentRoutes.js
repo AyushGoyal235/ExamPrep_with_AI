@@ -266,6 +266,39 @@ router.post("/submit", protect, async (req, res) => {
       }
     }
 
+    const submissionSignature = answers
+      .map((answer) => [
+        String(answer.questionId),
+        answer.selectedOption === null || answer.selectedOption === undefined
+          ? null
+          : Number(answer.selectedOption)
+      ])
+      .sort((a, b) => a[0].localeCompare(b[0]));
+    const recentAssessment = await Assessment.findOne({
+      userId,
+      createdAt: { $gte: new Date(Date.now() - 2 * 60 * 1000) }
+    })
+      .sort({ createdAt: -1 })
+      .select("answers.questionId answers.selectedOption")
+      .lean();
+
+    if (recentAssessment) {
+      const previousSignature = recentAssessment.answers
+        .map((answer) => [
+          String(answer.questionId),
+          answer.selectedOption === null || answer.selectedOption === undefined
+            ? null
+            : Number(answer.selectedOption)
+        ])
+        .sort((a, b) => a[0].localeCompare(b[0]));
+      if (JSON.stringify(previousSignature) === JSON.stringify(submissionSignature)) {
+        return res.status(429).json({
+          success: false,
+          message: "This assessment was already submitted."
+        });
+      }
+    }
+
     let correctCount = 0;
     const evaluatedAnswers = [];
     const questionSummaries = [];

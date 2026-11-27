@@ -1,296 +1,224 @@
 (function () {
   const S = ExamStore;
   S.mountSidebar("practice");
-
   const $ = (id) => document.getElementById(id);
-
   let activeQuestion = null;
   let questionStartTime = Date.now();
-  let searchDebounceTimeout = null;
+  let mcqDebounce = null;
+  let codingDebounce = null;
+  let currentMode = "coding";
 
-  // Load questions from backend API
-  async function renderList() {
-    const topic = $("topicFilter").value;
-    const diff = $("difficultyFilter").value;
-    const search = $("searchInput") ? $("searchInput").value.trim() : "";
-    const status = $("statusFilter") ? $("statusFilter").value : "all";
+  function syncModeUrl(mode) {
+    const params = new URLSearchParams(location.search);
+    params.set("mode", mode);
+    const topic = $("codingTopicFilter").value;
+    if (mode === "coding" && topic && topic !== "All topics") {
+      params.set("topic", topic);
+    } else {
+      params.delete("topic");
+    }
+    history.replaceState(null, "", `${location.pathname}?${params.toString()}`);
+  }
 
-    $("questionList").innerHTML = `
-      <div class="empty-state" style="padding: 40px 20px;">
-        <div style="font-size: 24px; color: var(--purple); margin-bottom: 8px;">↻</div>
-        <p>Loading questions...</p>
-      </div>
-    `;
+  function setMode(mode, updateUrl = true) {
+    currentMode = mode === "mcqs" ? "mcqs" : "coding";
+    const coding = currentMode === "coding";
+    $("codingPanel").hidden = !coding;
+    $("mcqPanel").hidden = coding;
+    $("codingTab").className = coding ? "btn btn-primary" : "btn btn-outline";
+    $("mcqTab").className = coding ? "btn btn-outline" : "btn btn-primary";
+    if (updateUrl) syncModeUrl(currentMode);
+  }
 
-    const params = new URLSearchParams();
-    if (topic && topic !== "All topics") params.set("topic", topic);
-    if (diff && diff !== "All levels") params.set("difficulty", diff);
-    if (search) params.set("search", search);
-    if (status && status !== "all") params.set("status", status);
-
+  async function renderCoding() {
+    const params = new URLSearchParams({
+      topic: $("codingTopicFilter").value,
+      difficulty: $("codingDifficultyFilter").value,
+      status: $("codingStatusFilter").value,
+      search: $("codingSearchInput").value.trim()
+    });
+    $("codingQuestionList").innerHTML = `<div class="empty-state"><p>Loading coding questions...</p></div>`;
     try {
-      const res = await fetch(`/api/questions?${params.toString()}`, {
-        credentials: "same-origin"
-      });
+      const response = await fetch(`/api/questions/leetcode/bank?${params}`, { credentials: "same-origin" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Unable to load coding questions.");
+      $("codingQuestionCount").textContent = `${result.total} questions`;
 
-      if (!res.ok) {
-        throw new Error("Unable to load questions from server.");
-      }
-
-      const result = await res.json();
-      const qs = result.data || [];
-
-      $("questionCount").textContent = `${result.total !== undefined ? result.total : qs.length} questions`;
-
-      if (!qs.length) {
-        $("questionList").innerHTML = `
-          <div class="empty-state">
-            <div class="empty-icon">⌘</div>
-            <b>No questions match these filters</b>
-            <p>Try clearing your search keyword or switching topic/difficulty filters.</p>
-          </div>
-        `;
+      if (!result.data.length) {
+        $("codingQuestionList").innerHTML = `<div class="empty-state"><b>No coding questions match these filters</b></div>`;
         return;
       }
-
-      $("questionList").innerHTML = qs
-        .map((q) => {
-          const solvedBadge = q.isSolved
-            ? `<span class="solved-badge">✓ Solved</span>`
-            : "";
-
-          return `
-            <button class="question-card" data-id="${q._id}">
-              <div class="question-card-top">
-                <div style="display: flex; gap: 8px; align-items: center;">
-                  <span class="topic-tag">${S.escapeHTML(q.topic)}</span>
-                  <span class="difficulty difficulty-${q.difficulty.toLowerCase()}">${q.difficulty}</span>
-                </div>
-                ${solvedBadge}
-              </div>
-              <h3>${S.escapeHTML(q.title)}</h3>
-              <p>${S.escapeHTML(q.description)}</p>
-              <span class="question-open">
-                <span>${q.isSolved ? "Practice again" : "Attempt question"}</span>
-                <b>→</b>
-              </span>
-            </button>
-          `;
-        })
-        .join("");
-
-      document.querySelectorAll(".question-card").forEach((el) => {
-        el.addEventListener("click", () => openQuestion(el.dataset.id));
-      });
-    } catch (err) {
-      console.error("Fetch questions failed:", err);
-      $("questionList").innerHTML = `
-        <div class="empty-state">
-          <div style="color: #d93838; font-size: 24px; margin-bottom: 8px;">⚠</div>
-          <b>Could not load questions</b>
-          <p>${S.escapeHTML(err.message)}</p>
-          <button class="btn btn-outline btn-small" onclick="location.reload()" style="margin-top: 10px;">Retry</button>
-        </div>
-      `;
-    }
-  }
-
-  // Open question detail modal
-  async function openQuestion(id) {
-    try {
-      const res = await fetch(`/api/questions/${id}`, {
-        credentials: "same-origin"
-      });
-
-      if (!res.ok) {
-        throw new Error("Failed to load question details.");
-      }
-
-      const result = await res.json();
-      activeQuestion = result.data;
-      questionStartTime = Date.now();
-
-      const q = activeQuestion;
-      const solvedText = q.isSolved
-        ? `<span class="solved-badge" style="margin-left: 8px;">✓ Previously Solved</span>`
-        : "";
-
-      // Progressive hints elements
-      let hintsHtml = "";
-      if (Array.isArray(q.hints) && q.hints.length > 0) {
-        hintsHtml = `
-          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line);">
-            <div style="font-size: 11px; font-weight: 700; color: #76778f; letter-spacing: 0.5px;">NEED A HINT?</div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              ${q.hints[0] ? `<button type="button" class="hint-toggle-btn" id="hintBtn1">💡 Show Hint 1</button>` : ""}
-              ${q.hints[1] ? `<button type="button" class="hint-toggle-btn" id="hintBtn2" style="display: none;">💡 Show Hint 2</button>` : ""}
+      $("codingQuestionList").innerHTML = result.data.map((problem) => `
+        <article class="question-card ${problem.status === "solved" ? "task-done" : ""}">
+          <div class="question-card-top">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="topic-tag">${S.escapeHTML(problem.topic)}</span>
+              <span class="difficulty difficulty-${problem.difficulty.toLowerCase()}">${problem.difficulty}</span>
             </div>
-            <div id="hintBox1" class="hint-content-box hidden"></div>
-            <div id="hintBox2" class="hint-content-box hidden"></div>
+            ${problem.status === "solved" ? `<span class="solved-badge">✓ Solved</span>` : ""}
           </div>
-        `;
-      }
-
-      $("questionDetail").innerHTML = `
-        <div class="question-card-top" style="margin-bottom: 8px;">
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <span class="topic-tag">${S.escapeHTML(q.topic)}</span>
-            <span class="difficulty difficulty-${q.difficulty.toLowerCase()}">${q.difficulty}</span>
-            ${solvedText}
-          </div>
-        </div>
-        <h2 style="font: 800 20px Manrope; color: var(--text); margin-bottom: 10px;">${S.escapeHTML(q.title)}</h2>
-        <p class="question-prompt" style="font-size: 14px; line-height: 1.6; color: #3b3c52;">${S.escapeHTML(q.description)}</p>
-
-        <form id="answerForm">
-          <div class="answer-options" style="margin: 18px 0 22px;">
-            ${q.options
-              .map(
-                (o, i) => `
-                <label class="answer-option" style="padding: 12px 14px; margin-bottom: 10px;">
-                  <input type="radio" name="answer" value="${i}" required>
-                  <span class="option-letter">${String.fromCharCode(65 + i)}</span>
-                  <span style="font-size: 13px; line-height: 1.5;">${S.escapeHTML(o)}</span>
-                </label>
-              `
-              )
-              .join("")}
-          </div>
-
-          ${hintsHtml}
-
-          <div style="margin-top: 24px;">
-            <button class="btn btn-primary btn-full" type="submit" id="submitBtn">
-              Submit answer →
+          <h3>${S.escapeHTML(problem.title)}</h3>
+          <div style="display:flex;gap:8px;margin-top:14px;">
+            <a class="btn btn-primary btn-small" href="${S.escapeHTML(problem.url)}" target="_blank" rel="noopener noreferrer">Open LeetCode</a>
+            <button class="btn ${problem.status === "solved" ? "btn-outline" : ""} btn-small" data-coding-slug="${S.escapeHTML(problem.slug)}" data-coding-status="${problem.status === "solved" ? "pending" : "solved"}">
+              ${problem.status === "solved" ? "Mark as Pending" : "Mark as Solved"}
             </button>
           </div>
-        </form>
+        </article>
+      `).join("");
 
-        <div id="answerFeedback"></div>
-      `;
-
-      // Bind hint buttons
-      if (q.hints && q.hints[0]) {
-        const hintBtn1 = document.getElementById("hintBtn1");
-        const hintBox1 = document.getElementById("hintBox1");
-        const hintBtn2 = document.getElementById("hintBtn2");
-
-        hintBtn1.addEventListener("click", () => {
-          hintBox1.textContent = q.hints[0];
-          hintBox1.classList.remove("hidden");
-          hintBtn1.style.display = "none";
-          if (hintBtn2) hintBtn2.style.display = "inline-flex";
-        });
-
-        if (q.hints[1]) {
-          const hintBox2 = document.getElementById("hintBox2");
-          hintBtn2.addEventListener("click", () => {
-            hintBox2.textContent = q.hints[1];
-            hintBox2.classList.remove("hidden");
-            hintBtn2.style.display = "none";
+      document.querySelectorAll("[data-coding-slug]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          const update = await fetch(`/api/questions/leetcode/${encodeURIComponent(button.dataset.codingSlug)}/status`, {
+            method: "PATCH",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: button.dataset.codingStatus })
           });
-        }
-      }
-
-      $("questionModal").classList.remove("hidden");
-      $("answerForm").addEventListener("submit", submitAnswer);
-    } catch (err) {
-      console.error("Failed to open question:", err);
-      alert(err.message || "Failed to load question details.");
+          if (update.ok) renderCoding();
+          else button.disabled = false;
+        });
+      });
+    } catch (error) {
+      $("codingQuestionList").innerHTML = `<div class="empty-state"><b>Could not load coding questions</b><p>${S.escapeHTML(error.message)}</p></div>`;
     }
   }
 
-  // Handle answer submission
-  async function submitAnswer(e) {
-    e.preventDefault();
+  async function loadCodingTopics() {
+    const response = await fetch("/api/questions/leetcode/bank", { credentials: "same-origin" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Unable to load coding topics.");
+    if (!Array.isArray(result.topics)) throw new Error("The coding topic list is unavailable.");
+    result.topics.forEach((topic) => {
+      const option = document.createElement("option");
+      option.textContent = topic;
+      $("codingTopicFilter").appendChild(option);
+    });
+    return result.topics;
+  }
 
-    const submitBtn = document.getElementById("submitBtn");
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Checking answer...";
-
-    const picked = Number(new FormData(e.target).get("answer"));
-    const timeTaken = Math.round((Date.now() - questionStartTime) / 1000);
-
+  async function renderMcqs() {
+    const params = new URLSearchParams();
+    if ($("topicFilter").value !== "All topics") params.set("topic", $("topicFilter").value);
+    if ($("difficultyFilter").value !== "All levels") params.set("difficulty", $("difficultyFilter").value);
+    if ($("statusFilter").value !== "all") params.set("status", $("statusFilter").value);
+    if ($("searchInput").value.trim()) params.set("search", $("searchInput").value.trim());
+    $("questionList").innerHTML = `<div class="empty-state"><p>Loading concept MCQs...</p></div>`;
     try {
-      const response = await fetch("/api/attempts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          questionId: activeQuestion._id,
-          selectedOption: picked,
-          timeTaken
-        })
-      });
-
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err.message || "Failed to submit attempt.");
-      }
-
+      const response = await fetch(`/api/questions?${params}`, { credentials: "same-origin" });
       const result = await response.json();
-      const attemptData = result.data;
-      const isCorrect = attemptData.isCorrect;
-
-      // Disable inputs in form
-      $("answerForm").querySelectorAll("input").forEach((inp) => (inp.disabled = true));
-      $("answerForm").querySelector("button[type='submit']").style.display = "none";
-
-      const correctChoiceText = activeQuestion.options[attemptData.correctAnswer];
-
-      $("answerFeedback").innerHTML = `
-        <div class="feedback-box ${isCorrect ? "feedback-correct" : "feedback-incorrect"}" style="margin-top: 18px;">
-          <h3>${isCorrect ? "Correct answer! ✓" : "Not quite — added to Smart Revision ↻"}</h3>
-          ${!isCorrect ? `<p style="font-weight: 600; margin-bottom: 8px;">Correct Answer: ${String.fromCharCode(65 + attemptData.correctAnswer)}. ${S.escapeHTML(correctChoiceText)}</p>` : ""}
-          <p>${S.escapeHTML(attemptData.explanation)}</p>
-          <div class="feedback-actions" style="margin-top: 16px;">
-            <button id="continueQuestion" class="btn ${isCorrect ? "btn-primary" : "btn-outline"}">
-              ${isCorrect ? "Continue practicing" : "Got it, continue"} →
-            </button>
-            ${!isCorrect ? `<a class="text-link" href="revision.html" style="font-weight: 700;">Open Smart Revision queue →</a>` : ""}
+      if (!response.ok) throw new Error(result.message || "Unable to load MCQs.");
+      $("questionCount").textContent = `${result.total} questions`;
+      if (!result.data.length) {
+        $("questionList").innerHTML = `<div class="empty-state"><b>No MCQs match these filters</b></div>`;
+        return;
+      }
+      $("questionList").innerHTML = result.data.map((q) => `
+        <button class="question-card" data-mcq-id="${q._id}">
+          <div class="question-card-top">
+            <div style="display:flex;gap:8px;align-items:center;"><span class="topic-tag">${S.escapeHTML(q.topic)}</span><span class="difficulty difficulty-${q.difficulty.toLowerCase()}">${q.difficulty}</span></div>
+            ${q.isSolved ? `<span class="solved-badge">✓ Solved</span>` : ""}
           </div>
-        </div>
-      `;
-
-      $("continueQuestion").addEventListener("click", () => {
-        $("questionModal").classList.add("hidden");
-        renderList();
-      });
-    } catch (err) {
-      console.error("Attempt submission error:", err);
-      alert(err.message || "Failed to submit attempt.");
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Submit answer →";
+          <h3>${S.escapeHTML(q.title)}</h3>
+          <p>${S.escapeHTML(q.description)}</p>
+        </button>
+      `).join("");
+      document.querySelectorAll("[data-mcq-id]").forEach((card) => card.addEventListener("click", () => openMcq(card.dataset.mcqId)));
+    } catch (error) {
+      $("questionList").innerHTML = `<div class="empty-state"><b>Could not load MCQs</b><p>${S.escapeHTML(error.message)}</p></div>`;
     }
   }
 
-  // Filter change events
-  $("topicFilter").addEventListener("change", renderList);
-  $("difficultyFilter").addEventListener("change", renderList);
-  if ($("statusFilter")) $("statusFilter").addEventListener("change", renderList);
+  async function openMcq(id) {
+    const response = await fetch(`/api/questions/${id}`, { credentials: "same-origin" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Unable to load MCQ.");
+    activeQuestion = result.data;
+    questionStartTime = Date.now();
+    $("questionDetail").innerHTML = `
+      <div class="question-card-top"><span class="topic-tag">${S.escapeHTML(activeQuestion.topic)}</span><span class="difficulty difficulty-${activeQuestion.difficulty.toLowerCase()}">${activeQuestion.difficulty}</span></div>
+      <h2 style="margin:10px 0">${S.escapeHTML(activeQuestion.title)}</h2>
+      <p>${S.escapeHTML(activeQuestion.description)}</p>
+      <form id="answerForm">
+        <div class="answer-options" style="margin-top:18px">
+          ${activeQuestion.options.map((option, index) => `<label class="answer-option"><input type="radio" name="answer" value="${index}" required><span class="option-letter">${String.fromCharCode(65 + index)}</span><span>${S.escapeHTML(option)}</span></label>`).join("")}
+        </div>
+        <button class="btn btn-primary btn-full" type="submit" id="submitBtn">Submit answer →</button>
+      </form><div id="answerFeedback"></div>`;
+    $("questionModal").classList.remove("hidden");
+    $("answerForm").addEventListener("submit", submitMcq);
+  }
 
-  if ($("searchInput")) {
-    $("searchInput").addEventListener("input", () => {
-      clearTimeout(searchDebounceTimeout);
-      searchDebounceTimeout = setTimeout(renderList, 300);
+  async function submitMcq(event) {
+    event.preventDefault();
+    const submit = $("submitBtn");
+    submit.disabled = true;
+    const picked = Number(new FormData(event.target).get("answer"));
+    const response = await fetch("/api/attempts", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ questionId: activeQuestion._id, selectedOption: picked, timeTaken: Math.round((Date.now() - questionStartTime) / 1000) })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      alert(result.message || "Unable to submit answer.");
+      submit.disabled = false;
+      return;
+    }
+    event.target.querySelectorAll("input").forEach((input) => input.disabled = true);
+    submit.style.display = "none";
+    $("answerFeedback").innerHTML = `
+      <div class="feedback-box ${result.data.isCorrect ? "feedback-correct" : "feedback-incorrect"}" style="margin-top:18px">
+        <h3>${result.data.isCorrect ? "Correct answer!" : "Not quite — added to Smart Revision"}</h3>
+        ${!result.data.isCorrect ? `<p><b>Correct Answer:</b> ${String.fromCharCode(65 + result.data.correctAnswer)}. ${S.escapeHTML(activeQuestion.options[result.data.correctAnswer])}</p>` : ""}
+        <p>${S.escapeHTML(result.data.explanation)}</p>
+        <div class="feedback-actions" style="margin-top:16px">
+          <button id="continueMcq" class="btn btn-primary">Continue practicing →</button>
+          ${!result.data.isCorrect ? `<a class="text-link" href="revision.html">Open Smart Revision →</a>` : ""}
+        </div>
+      </div>`;
+    $("continueMcq").addEventListener("click", () => {
+      $("questionModal").classList.add("hidden");
+      renderMcqs();
     });
   }
 
-  // Modal close handlers
-  $("closeModal").addEventListener("click", () => {
-    $("questionModal").classList.add("hidden");
+  $("codingTab").addEventListener("click", () => setMode("coding"));
+  $("mcqTab").addEventListener("click", () => setMode("mcqs"));
+  $("codingTopicFilter").addEventListener("change", () => {
+    syncModeUrl("coding");
+    renderCoding();
+  });
+  ["codingDifficultyFilter", "codingStatusFilter"].forEach((id) => $(id).addEventListener("change", renderCoding));
+  $("codingSearchInput").addEventListener("input", () => {
+    clearTimeout(codingDebounce);
+    codingDebounce = setTimeout(renderCoding, 250);
+  });
+  ["topicFilter", "difficultyFilter", "statusFilter"].forEach((id) => $(id).addEventListener("change", renderMcqs));
+  $("searchInput").addEventListener("input", () => {
+    clearTimeout(mcqDebounce);
+    mcqDebounce = setTimeout(renderMcqs, 250);
+  });
+  $("closeModal").addEventListener("click", () => $("questionModal").classList.add("hidden"));
+  $("questionModal").addEventListener("click", (event) => {
+    if (event.target.dataset.close) $("questionModal").classList.add("hidden");
   });
 
-  $("questionModal").addEventListener("click", (e) => {
-    if (e.target.dataset.close) {
-      $("questionModal").classList.add("hidden");
-    }
+  const params = new URLSearchParams(location.search);
+  setMode(params.get("mode") === "mcqs" ? "mcqs" : "coding", false);
+  renderMcqs();
+  loadCodingTopics().then((topics) => {
+    const requestedTopic = params.get("topic");
+    const selectedTopic = topics.find((topic) =>
+      topic.toLowerCase() === requestedTopic?.toLowerCase()
+    );
+    if (selectedTopic) $("codingTopicFilter").value = selectedTopic;
+    syncModeUrl(currentMode);
+    return renderCoding();
+  }).catch((error) => {
+    $("codingQuestionList").innerHTML =
+      `<div class="empty-state"><b>Could not load coding topics</b><p>${S.escapeHTML(error.message)}</p></div>`;
   });
-
-  // Initial load
-  renderList();
-  const requestedQuestionId = new URLSearchParams(window.location.search).get("question");
-  if (requestedQuestionId) {
-    setTimeout(() => openQuestion(requestedQuestionId), 100);
-  }
 })();

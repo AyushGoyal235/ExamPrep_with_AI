@@ -21,8 +21,27 @@
           <span class="page-icon">⌘</span>
         </header>
 
+        <div class="practice-tabs" style="display:flex;gap:8px;margin-bottom:14px;">
+          <button id="codingTab" class="btn btn-primary" type="button">Coding Practice</button>
+          <button id="mcqTab" class="btn btn-outline" type="button">Concept MCQs</button>
+        </div>
+
         <section class="practice-layout">
-          <div class="practice-main">
+          <div id="codingPanel" class="practice-main">
+            <div class="filter-row">
+              <label style="flex: 1.5; min-width:170px;">
+                Search Coding Questions
+                <input type="text" id="codingSearchInput" placeholder="Search by title or topic..." style="height:37px;font-size:11px;" />
+              </label>
+              <label>Topic<select id="codingTopicFilter"><option>All topics</option></select></label>
+              <label>Difficulty<select id="codingDifficultyFilter"><option>All levels</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
+              <label>Status<select id="codingStatusFilter"><option value="all">All</option><option value="solved">Solved</option><option value="pending">Pending</option></select></label>
+              <span class="muted" id="codingQuestionCount">0 questions</span>
+            </div>
+            <div id="codingQuestionList" class="question-list"></div>
+          </div>
+
+          <div id="mcqPanel" class="practice-main" hidden>
             <div class="filter-row">
               <label style="flex: 1.5; min-width: 170px;">
                 Search Questions

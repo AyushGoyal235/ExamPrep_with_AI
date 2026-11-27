@@ -45,6 +45,28 @@ const studyPlanTaskSchema = new mongoose.Schema(
       type: String,
       enum: ["Easy", "Medium", "Hard", null],
       default: null
+    },
+    instructions: {
+      type: String,
+      default: ""
+    },
+    priority: {
+      type: String,
+      enum: ["high", "medium", "low"],
+      default: "medium"
+    },
+    status: {
+      type: String,
+      enum: ["pending", "completed", "missed", "rescheduled"],
+      default: "pending"
+    },
+    originalDate: {
+      type: String,
+      default: null
+    },
+    rescheduledFrom: {
+      type: String,
+      default: null
     }
   }
 );
@@ -106,6 +128,59 @@ const studyPlanSchema = new mongoose.Schema(
     generatedAt: {
       type: Date,
       default: Date.now
+    },
+    originalGoals: {
+      dailyHours: { type: Number, default: null },
+      targetDate: { type: Date, default: null },
+      goal: { type: String, default: null },
+      level: { type: String, default: null },
+      preferredLanguage: { type: String, default: null },
+      studiedTopics: { type: [String], default: [] }
+    },
+    roadmap: {
+      type: [
+        {
+          topic: String,
+          masteryScore: Number,
+          concepts: [String],
+          estimatedMinutes: Number,
+          completionDate: String,
+          questions: [
+            {
+              id: String,
+              title: String,
+              topic: String,
+              difficulty: String,
+              url: String
+            }
+          ]
+        }
+      ],
+      default: []
+    },
+    topicProgress: {
+      type: [
+        {
+          topic: String,
+          masteryScore: Number,
+          accuracy: Number,
+          status: { type: String, enum: ["weak", "additional", "sufficient"] }
+        }
+      ],
+      default: []
+    },
+    availableDays: {
+      type: Number,
+      default: 0
+    },
+    scheduleVersion: {
+      type: Number,
+      default: 1
+    },
+    unplannedTaskCount: {
+      type: Number,
+      default: 0,
+      min: 0
     }
   },
   { timestamps: true }

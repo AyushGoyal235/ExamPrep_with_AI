@@ -5,6 +5,63 @@ const { protect } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
+// Curated LeetCode coding bank. This is separate from MongoDB MCQs.
+router.get("/leetcode/bank", protect, async (req, res) => {
+  try {
+    const bank = require("../data/leetcodeQuestionBank");
+    const { LeetCodeProgress } = require("../models");
+    const topic = typeof req.query.topic === "string" ? req.query.topic : "";
+    const difficulty = typeof req.query.difficulty === "string" ? req.query.difficulty : "";
+    const search = typeof req.query.search === "string" ? req.query.search.trim().toLowerCase() : "";
+    const status = typeof req.query.status === "string" ? req.query.status : "all";
+
+    let problems = bank.filter((problem) => {
+      if (topic && topic !== "All topics" && problem.topic !== topic) return false;
+      if (difficulty && difficulty !== "All levels" && problem.difficulty !== difficulty) return false;
+      if (search && !`${problem.title} ${problem.topic}`.toLowerCase().includes(search)) return false;
+      return true;
+    });
+
+    const progress = await LeetCodeProgress.find({ userId: req.user._id }).lean();
+    const statusMap = new Map(progress.map((item) => [item.slug, item.status]));
+    problems = problems
+      .map((problem) => ({ ...problem, status: statusMap.get(problem.slug) || "pending" }))
+      .filter((problem) => status === "all" || problem.status === status);
+
+    return res.json({
+      success: true,
+      count: problems.length,
+      total: problems.length,
+      data: problems,
+      topics: Array.from(new Set(bank.map((problem) => problem.topic))).sort()
+    });
+  } catch (error) {
+    console.error("Fetch LeetCode bank error:", error);
+    return res.status(500).json({ success: false, message: "Unable to load coding questions." });
+  }
+});
+
+router.patch("/leetcode/:slug/status", protect, async (req, res) => {
+  try {
+    const bank = require("../data/leetcodeQuestionBank");
+    const { LeetCodeProgress } = require("../models");
+    const status = req.body.status;
+    if (!["pending", "solved"].includes(status)) {
+      return res.status(400).json({ success: false, message: "Status must be pending or solved." });
+    }
+    const problem = bank.find((item) => item.slug === req.params.slug);
+    if (!problem) return res.status(404).json({ success: false, message: "LeetCode problem not found." });
+    const record = await LeetCodeProgress.findOneAndUpdate(
+      { userId: req.user._id, slug: problem.slug },
+      { $set: { title: problem.title, topic: problem.topic, difficulty: problem.difficulty, url: problem.url, status } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    return res.json({ success: true, data: record });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Unable to update coding progress." });
+  }
+});
+
 /**
  * GET /api/questions
  * Query parameters:

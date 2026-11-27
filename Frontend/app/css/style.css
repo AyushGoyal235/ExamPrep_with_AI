@@ -1338,6 +1338,9 @@ button {
     font:800 11px Manrope;
     color:#aaa8c5
 }
+.topic-recommendation-group {
+    flex-wrap:wrap
+}
 .plan-task-copy {
     flex:1
 }
@@ -1362,6 +1365,18 @@ button {
 }
 .task-done .task-status {
     color:var(--green)
+}
+.plan-panel .plan-task-number {
+    font-size:12px
+}
+.plan-panel .plan-task-copy b {
+    font-size:14px
+}
+.plan-panel .plan-task-copy small {
+    font-size:12px
+}
+.plan-panel .task-status {
+    font-size:11px
 }
 .two-note {
     display:grid;

@@ -38,7 +38,9 @@
           if (user.preferredLanguage) document.getElementById("preferredLanguage").value = user.preferredLanguage;
 
           if (user.targetDate) {
-            const dateStr = new Date(user.targetDate).toISOString().split("T")[0];
+            const dateStr = typeof user.targetDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(user.targetDate)
+              ? user.targetDate.slice(0, 10)
+              : new Date(user.targetDate).toISOString().split("T")[0];
             document.getElementById("targetDate").value = dateStr;
           }
 

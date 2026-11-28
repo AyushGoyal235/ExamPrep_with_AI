@@ -22,6 +22,16 @@ function formatProfile(user) {
   };
 }
 
+function parseTargetDate(value) {
+  if (typeof value !== "string") return null;
+
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const parsed = new Date(dateOnly ? `${value}T00:00:00.000Z` : value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  if (dateOnly && parsed.toISOString().slice(0, 10) !== value) return null;
+  return parsed;
+}
+
 // GET /api/users/me - Get authenticated student profile
 router.get("/me", protect, async (req, res) => {
   try {
@@ -127,8 +137,8 @@ router.put("/me", protect, async (req, res) => {
       if (targetDate === null || targetDate === "") {
         user.targetDate = null;
       } else {
-        const parsed = new Date(targetDate);
-        if (isNaN(parsed.getTime())) {
+        const parsed = parseTargetDate(targetDate);
+        if (!parsed) {
           return res.status(400).json({
             success: false,
             message: "Invalid target date format."

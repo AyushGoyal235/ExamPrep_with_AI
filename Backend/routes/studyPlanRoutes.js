@@ -13,8 +13,12 @@ const {
 const router = express.Router();
 const DIFFICULTY_ORDER = { Easy: 0, Medium: 1, Hard: 2 };
 
-function dateKey(date = new Date()) {
-  return date.toISOString().split("T")[0];
+function dateKey(value = new Date()) {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value;
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().split("T")[0];
 }
 
 function getSupportedTopicNames(user) {
@@ -114,7 +118,7 @@ function getTopicInsights(progressRows, assessment, attempts, supportedTopics, i
 
 function questionsForTopic(topic, statusMap) {
   return leetCodeBank
-    .filter((problem) => problem.topic === topic)
+    .filter((problem) => normalizeTopicName(problem.topic) === normalizeTopicName(topic))
     .slice()
     .sort((a, b) => DIFFICULTY_ORDER[a.difficulty] - DIFFICULTY_ORDER[b.difficulty])
     .map((problem) => ({
@@ -149,7 +153,6 @@ router.get("/history", protect, async (req, res) => {
   try {
     const plans = await StudyPlan.find({ userId: req.user._id })
       .sort({ date: -1 })
-      .limit(30)
       .lean();
     return res.json({ success: true, data: plans });
   } catch (error) {
@@ -227,20 +230,28 @@ router.patch("/leetcode/:slug/status", protect, async (req, res) => {
 
 router.post("/generate", protect, async (req, res) => {
   try {
-    const target = req.user.targetDate ? new Date(req.user.targetDate) : null;
+    const user = req.user;
+    const target = user.targetDate ? new Date(user.targetDate) : null;
     const todayKey = dateKey();
-    const targetKey = target && !Number.isNaN(target.getTime()) ? dateKey(target) : null;
-    const today = new Date(`${todayKey}T00:00:00.000Z`);
-    const targetDay = targetKey ? new Date(`${targetKey}T00:00:00.000Z`) : null;
-    if (!targetKey || targetDay < today) {
+    const targetKey = target ? dateKey(target) : null;
+    if (!targetKey) {
       return res.status(400).json({
         success: false,
         code: "DEADLINE_REQUIRED",
         message: "Set a target date in My Goals before generating a deadline-based roadmap."
       });
     }
+    if (targetKey < todayKey) {
+      return res.status(400).json({
+        success: false,
+        code: "TARGET_DATE_PASSED",
+        message: "Your saved target date has passed. Update it in My Goals before generating a roadmap."
+      });
+    }
 
-    const hours = Math.max(1, Math.min(12, Number(req.user.dailyHours) || 2));
+    const today = new Date(`${todayKey}T00:00:00.000Z`);
+    const targetDay = new Date(`${targetKey}T00:00:00.000Z`);
+    const hours = Math.max(1, Math.min(12, Number(user.dailyHours) || 2));
     const availableDays = Math.max(1, Math.floor((targetDay - today) / 86400000) + 1);
     const pastPlans = await StudyPlan.find({
       userId: req.user._id,
@@ -269,168 +280,199 @@ router.post("/generate", protect, async (req, res) => {
     const topicProgress = getTopicInsights(progress, latestAssessment, recentAttempts);
     const weak = topicProgress.filter((item) => item.status === "weak");
     const additional = topicProgress.filter((item) => item.status === "additional");
+    const planningTopics = weak.length ? weak : additional;
+    if (!planningTopics.length) {
+      return res.status(400).json({
+        success: false,
+        code: "WEAK_TOPICS_REQUIRED",
+        message: "Complete an assessment or practice questions to identify topics for a personalized plan."
+      });
+    }
 
     const sequences = {
-      Arrays: ["Fundamentals and traversal", "Prefix Sum", "Two Pointers", "Sliding Window", "Kadane's Algorithm", "Medium problem solving", "Revision and topic evaluation"],
-      Strings: ["String basics and character indexing", "Palindromes and validation", "Hashing and frequency maps", "Pattern matching", "String DP", "Revision and topic evaluation"],
-      "Binary Search": ["Search invariant and boundaries", "Classic binary search", "Search in sorted/rotated arrays", "Answer-space binary search", "Revision and topic evaluation"],
-      "Linked List": ["Pointers and traversal", "Fast and slow pointers", "Insertion and reversal", "Two-pointer list problems", "Revision and topic evaluation"],
-      "Stack and Queue": ["Stack and queue operations", "Monotonic stack", "Monotonic queue", "Expression and parsing patterns", "Revision and topic evaluation"],
-      Trees: ["Tree representation and traversal", "Depth and height", "Recursion and level order", "Lowest common ancestor", "Revision and topic evaluation"],
-      "Binary Search Tree": ["BST invariants", "Search and insertion", "Range operations", "Construct and validate BST", "Revision and topic evaluation"],
-      "Recursion and Backtracking": ["Recursion fundamentals", "Branching and base cases", "Subsets and permutations", "Constraint backtracking", "Revision and topic evaluation"],
-      "Dynamic Programming": ["DP states and transitions", "1D DP", "String and subsequence DP", "2D DP", "Revision and topic evaluation"],
-      Graphs: ["Graph representation", "Breadth-first search", "Depth-first search", "Shortest paths", "Revision and topic evaluation"],
-      Greedy: ["Greedy proof patterns", "Intervals", "Sorting-based greedy", "Exchange arguments", "Revision and topic evaluation"],
-      Hashing: ["Hash maps and sets", "Frequency counting", "Collision and key patterns", "Revision and topic evaluation"]
+      Arrays: ["Array traversal and invariants", "Prefix sums and two pointers", "Sliding windows"],
+      Strings: ["String indexing and frequency maps", "Palindrome and matching patterns", "String DP"],
+      "Binary Search": ["Search boundaries and invariants", "Rotated arrays", "Answer-space search"],
+      "Linked List": ["Pointer traversal", "Fast and slow pointers", "List reversal"],
+      "Stack and Queue": ["Stack and queue operations", "Monotonic patterns", "Expression parsing"],
+      Trees: ["Tree traversal and structure", "Recursion and level order", "Lowest common ancestor"],
+      "Binary Search Tree": ["BST invariants", "Search and insertion", "Range operations"],
+      "Recursion and Backtracking": ["Base cases and recursion trees", "Subsets and permutations", "Constraint backtracking"],
+      "Dynamic Programming": ["DP states and transitions", "One-dimensional DP", "Subsequence and grid DP"],
+      Graphs: ["Graph representation", "BFS and DFS", "Shortest paths"],
+      Greedy: ["Greedy choice and proof", "Intervals and sorting", "Exchange arguments"],
+      Hashing: ["Hash maps and sets", "Frequency counting", "Key design"]
     };
-
     const solvedSlugs = new Set(solvedProblems.map((item) => item.slug));
-    let cumulativeRoadmapMinutes = 0;
-    const roadmap = weak.map((item) => {
-      const sorted = questionsForTopic(item.topic, new Map());
-      const concepts = sequences[item.topic] || [`Core ${item.topic} concepts`, `Worked examples`, `Pattern practice`, `Revision and topic evaluation`];
-      const learningConcepts = concepts.slice(0, -1);
-      const unsolved = sorted.filter((problem) => !solvedSlugs.has(problem.slug));
-      const availablePractice = unsolved.length ? unsolved : sorted;
-      const selectedProblems = ["Easy", "Medium", "Hard"]
-        .map((difficulty) => availablePractice.find((problem) => problem.difficulty === difficulty))
-        .filter(Boolean);
-      const estimatedMinutes = learningConcepts.length * 30
-        + selectedProblems.reduce((sum, problem) => sum + (
-          problem.difficulty === "Hard" ? 45 : problem.difficulty === "Medium" ? 35 : 25
-        ), 30);
-      cumulativeRoadmapMinutes += estimatedMinutes;
-      const completionIndex = Math.min(
-        availableDays - 1,
-        Math.max(0, Math.ceil(cumulativeRoadmapMinutes / (hours * 60)) - 1)
-      );
+    const mistakeCountByTopic = new Map();
+    for (const attempt of recentAttempts) {
+      if (attempt.source !== "practice" || attempt.correct) continue;
+      const key = normalizeTopicName(attempt.topic);
+      if (key) mistakeCountByTopic.set(key, (mistakeCountByTopic.get(key) || 0) + 1);
+    }
+    const dueRevisionByTopic = new Map();
+    for (const revision of dueRevision) {
+      const key = normalizeTopicName(revision.topic);
+      if (!key) continue;
+      if (!dueRevisionByTopic.has(key)) dueRevisionByTopic.set(key, []);
+      dueRevisionByTopic.get(key).push(revision.questionId?.title || revision.topic);
+    }
+    const missedCountByTopic = new Map();
+    for (const missed of missedTasks) {
+      const key = normalizeTopicName(missed.topic);
+      if (key) missedCountByTopic.set(key, (missedCountByTopic.get(key) || 0) + 1);
+    }
+
+    const questionGroups = planningTopics.map((item) => {
+      const easy = questionsForTopic(item.topic, new Map())
+        .filter((question) => question.difficulty === "Easy");
+      return [
+        ...easy.filter((question) => !solvedSlugs.has(question.slug)),
+        ...easy.filter((question) => solvedSlugs.has(question.slug))
+      ];
+    });
+    const easyQuestionPool = [];
+    const questionSlugs = new Set();
+    for (let questionIndex = 0; questionGroups.some((group) => questionIndex < group.length); questionIndex++) {
+      for (const group of questionGroups) {
+        const question = group[questionIndex];
+        if (!question || questionSlugs.has(question.slug)) continue;
+        questionSlugs.add(question.slug);
+        easyQuestionPool.push({
+          slug: question.slug,
+          title: question.title,
+          topic: question.topic,
+          difficulty: question.difficulty,
+          url: question.url
+        });
+      }
+    }
+    if (easyQuestionPool.length < 2) {
+      return res.status(400).json({
+        success: false,
+        code: "EASY_QUESTIONS_UNAVAILABLE",
+        message: "The curated question bank does not have two Easy questions for your current focus topics."
+      });
+    }
+
+    const dailyBudgetMinutes = Math.round(hours * 60);
+    const baseTaskMinutes = Math.floor(dailyBudgetMinutes / 5);
+    const remainingTaskMinutes = dailyBudgetMinutes - baseTaskMinutes * 5;
+    const taskMinutes = Array.from({ length: 5 }, (_, index) =>
+      baseTaskMinutes + (index < remainingTaskMinutes ? 1 : 0)
+    );
+    const roadmap = planningTopics.map((item, index) => {
+      const concepts = sequences[item.topic] || [`Core ${item.topic} fundamentals`, `Common ${item.topic} patterns`];
       const completionDate = new Date(today);
-      completionDate.setUTCDate(completionDate.getUTCDate() + completionIndex);
+      completionDate.setUTCDate(completionDate.getUTCDate() + Math.min(index, availableDays - 1));
       return {
         topic: item.topic,
         masteryScore: item.masteryScore,
-        concepts,
-        estimatedMinutes,
+        concepts: concepts.slice(0, item.masteryScore !== null && item.masteryScore < 35 ? 2 : 1),
+        estimatedMinutes: dailyBudgetMinutes,
         completionDate: dateKey(completionDate),
-        questions: sorted.map((problem) => ({
-          id: problem.id,
-          title: problem.title,
-          topic: problem.topic,
-          difficulty: problem.difficulty,
-          url: problem.url
+        questions: questionGroups[index].map((question) => ({
+          id: question.id,
+          title: question.title,
+          topic: question.topic,
+          difficulty: question.difficulty,
+          url: question.url
         }))
       };
     });
 
-    let taskTemplates = [];
-    for (const road of roadmap) {
-      const learningConcepts = road.concepts.slice(0, -1);
-      for (const concept of learningConcepts) {
-        taskTemplates.push({
-          title: `Learn ${concept}`,
-          topic: road.topic,
-          minutes: 30,
+    const planByDate = new Map();
+    const preferredLanguage = user.preferredLanguage || "Java";
+    for (let dayIndex = 0; dayIndex < availableDays; dayIndex++) {
+      const planDate = new Date(today);
+      planDate.setUTCDate(planDate.getUTCDate() + dayIndex);
+      const taskDate = dateKey(planDate);
+      const firstQuestionIndex = (dayIndex * 2) % easyQuestionPool.length;
+      const selectedQuestions = [
+        easyQuestionPool[firstQuestionIndex],
+        easyQuestionPool[(firstQuestionIndex + 1) % easyQuestionPool.length]
+      ];
+      const revisionTopic = planningTopics[dayIndex % planningTopics.length];
+      const studyTopic = planningTopics[(dayIndex + 1) % planningTopics.length];
+      const reviewTopic = planningTopics[(dayIndex + 2) % planningTopics.length];
+      const revisionKey = normalizeTopicName(revisionTopic.topic);
+      const studyConcepts = sequences[studyTopic.topic]
+        || [`Core ${studyTopic.topic} fundamentals`, `Common ${studyTopic.topic} patterns`];
+      const studyConcept = studyConcepts[dayIndex % studyConcepts.length];
+      const revisionNotes = sequences[revisionTopic.topic] || [`Core ${revisionTopic.topic} patterns`];
+      const revisionDetails = [
+        `${revisionTopic.masteryScore === null ? "Review" : `Mastery is ${revisionTopic.masteryScore}%; review`} ${revisionNotes.slice(0, 2).join(" and ")}`,
+        mistakeCountByTopic.get(revisionKey)
+          ? `${mistakeCountByTopic.get(revisionKey)} recent incorrect practice answer${mistakeCountByTopic.get(revisionKey) === 1 ? "" : "s"}`
+          : null,
+        dueRevisionByTopic.get(revisionKey)?.length
+          ? `due revision: ${dueRevisionByTopic.get(revisionKey).slice(0, 2).join(", ")}`
+          : null,
+        missedCountByTopic.get(revisionKey)
+          ? `${missedCountByTopic.get(revisionKey)} missed study task${missedCountByTopic.get(revisionKey) === 1 ? "" : "s"}`
+          : null
+      ].filter(Boolean).join(". ");
+      const taskDetails = [
+        {
+          title: "LeetCode Question 1",
+          topic: selectedQuestions[0].topic,
+          minutes: taskMinutes[0],
+          type: "challenge",
+          difficulty: "Easy",
+          priority: "high",
+          instructions: `Solve this Easy problem in ${preferredLanguage}; explain the approach and its time and space complexity.`,
+          leetcodeQuestions: [selectedQuestions[0]]
+        },
+        {
+          title: "LeetCode Question 2",
+          topic: selectedQuestions[1].topic,
+          minutes: taskMinutes[1],
+          type: "challenge",
+          difficulty: "Easy",
+          priority: "high",
+          instructions: `Solve this different Easy problem in ${preferredLanguage}; compare its pattern with the first question.`,
+          leetcodeQuestions: [selectedQuestions[1]]
+        },
+        {
+          title: `Topic Revision: ${revisionTopic.topic}`,
+          topic: revisionTopic.topic,
+          minutes: taskMinutes[2],
+          type: "revision",
+          difficulty: null,
+          priority: "high",
+          instructions: `${revisionDetails}. Revisit your notes and explain the key ideas without looking them up.`,
+          leetcodeQuestions: []
+        },
+        {
+          title: `Study Material: ${studyConcept}`,
+          topic: studyTopic.topic,
+          minutes: taskMinutes[3],
           type: "concept",
           difficulty: null,
-          priority: "high",
-          instructions: `Study ${concept} using ${req.user.preferredLanguage || "your preferred language"} and work through one example.`
-        });
-      }
-      const unsolved = road.questions.filter((question) => !solvedSlugs.has(question.id));
-      const availablePractice = unsolved.length ? unsolved : road.questions;
-      const practiceProblems = ["Easy", "Medium", "Hard"]
-        .map((difficulty) => availablePractice.find((problem) => problem.difficulty === difficulty))
-        .filter(Boolean);
-      practiceProblems.forEach((problem) => taskTemplates.push({
-        title: `Solve ${problem.title}`,
-        topic: road.topic,
-        minutes: problem.difficulty === "Hard" ? 45 : problem.difficulty === "Medium" ? 35 : 25,
-        type: "challenge",
-        difficulty: problem.difficulty,
-        leetcodeSlug: problem.id,
-        leetcodeUrl: problem.url,
-        priority: "high",
-        instructions: `Solve this ${problem.difficulty} ${road.topic} problem in ${req.user.preferredLanguage || "your preferred language"} and review the key pattern.`
-      }));
-      taskTemplates.push({
-        title: `Revise and evaluate ${road.topic}`,
-        topic: road.topic,
-        minutes: 30,
-        type: "revision",
-        difficulty: null,
-        priority: "medium",
-        instructions: `Review your ${road.topic} notes and mistakes, then explain the main patterns without looking at your notes.`
-      });
-    }
-
-    for (const missed of missedTasks.slice(0, 5)) {
-      taskTemplates.unshift({
-        title: `Rescheduled: ${missed.title}`,
-        topic: missed.topic,
-        minutes: Math.min(45, missed.minutes || 30),
-        type: missed.type || "practice",
-        difficulty: missed.difficulty || null,
-        leetcodeSlug: missed.leetcodeSlug || null,
-        leetcodeUrl: missed.leetcodeUrl || null,
-        questionId: missed.questionId || null,
-        priority: "high",
-        status: "rescheduled",
-        rescheduledFrom: missed.originalDate || missed.date || null
-      });
-    }
-
-    if (dueRevision.length) {
-      for (const revision of dueRevision.slice(0, 3)) {
-        taskTemplates.unshift({
-          title: `Revise: ${revision.questionId?.title || revision.topic}`,
-          topic: revision.topic,
-          minutes: 20,
-          type: "revision",
-          questionId: revision.questionId?._id || revision.questionId || null,
+          priority: "medium",
+          instructions: `Study ${studyConcept} for ${studyTopic.topic} in ${preferredLanguage}. Work through a small example and write down when this pattern is useful.`,
+          leetcodeQuestions: []
+        },
+        {
+          title: `Practice Review: ${reviewTopic.topic}`,
+          topic: reviewTopic.topic,
+          minutes: taskMinutes[4],
+          type: "summary",
           difficulty: null,
-          priority: "high",
-          instructions: `Retry the question you missed in ${revision.topic}, then record what caused the mistake.`
-        });
-      }
-    }
-
-    const savedPlansInRange = await StudyPlan.find({
-      userId: req.user._id,
-      date: { $gte: todayKey, $lte: targetKey }
-    }).select("date tasks").lean();
-    const completedMinutesByDate = new Map(
-      savedPlansInRange.map((plan) => [
-        plan.date,
-        plan.tasks.filter((task) => task.done).reduce((sum, task) => sum + task.minutes, 0)
-      ])
-    );
-    const planByDate = new Map();
-    let templateIndex = 0;
-    for (let dayIndex = 0; dayIndex < availableDays && templateIndex < taskTemplates.length; dayIndex++) {
-      const date = new Date(today);
-      date.setUTCDate(date.getUTCDate() + dayIndex);
-      const taskDate = dateKey(date);
-      let remaining = Math.max(0, hours * 60 - (completedMinutesByDate.get(taskDate) || 0));
-      const tasks = [];
-      while (templateIndex < taskTemplates.length && remaining > 0) {
-        const template = taskTemplates[templateIndex];
-        if (template.minutes <= remaining) {
-          tasks.push({
-            id: `${taskDate}-${template.topic}-${templateIndex}-${Date.now()}`,
-            originalDate: taskDate,
-            ...template,
-            done: false
-          });
-          remaining -= template.minutes;
-          templateIndex++;
-        } else {
-          break;
+          priority: "medium",
+          instructions: `Review previous ${reviewTopic.topic} mistakes, revise your notes, explain time and space complexity, and recall important patterns from memory.`,
+          leetcodeQuestions: []
         }
-      }
-      planByDate.set(taskDate, tasks);
+      ];
+      planByDate.set(taskDate, taskDetails.map((task, index) => ({
+        id: `${taskDate}-task-${index + 1}-${task.leetcodeQuestions[0]?.slug || normalizeTopicName(task.topic).replace(/\s+/g, "-")}`,
+        originalDate: taskDate,
+        ...task,
+        done: false,
+        status: "pending"
+      })));
     }
-    const unplannedTaskCount = taskTemplates.length - templateIndex;
+    const unplannedTaskCount = 0;
 
     let scheduleVersion = 1;
     const latestPlan = await StudyPlan.findOne({ userId: req.user._id }).sort({ generatedAt: -1 });
@@ -445,23 +487,29 @@ router.post("/generate", protect, async (req, res) => {
           completed: existing.completed,
           generatedAt: existing.generatedAt
         });
-        const completedTasks = existing.tasks.filter((task) => task.done);
-        existing.tasks = [...completedTasks, ...newTasks.filter((task) => !completedTasks.some((done) => done.id === task.id))];
+        const completedTaskKeys = new Set(existing.tasks
+          .filter((task) => task.done)
+          .map((task) => `${task.type}:${normalizeTopicName(task.topic)}:${task.title}:${task.leetcodeQuestions?.[0]?.slug || ""}`));
+        existing.tasks = newTasks.map((task) => {
+          const taskKey = `${task.type}:${normalizeTopicName(task.topic)}:${task.title}:${task.leetcodeQuestions?.[0]?.slug || ""}`;
+          const done = completedTaskKeys.has(taskKey);
+          return { ...task, done, status: done ? "completed" : "pending" };
+        });
         existing.dailyHours = hours;
         existing.originalGoals = {
           dailyHours: hours,
           targetDate: target,
-          goal: req.user.goal,
-          level: req.user.level,
-          preferredLanguage: req.user.preferredLanguage,
-          studiedTopics: req.user.studiedTopics || []
+          goal: user.goal,
+          level: user.level,
+          preferredLanguage: user.preferredLanguage,
+          studiedTopics: user.studiedTopics || []
         };
         existing.roadmap = roadmap;
         existing.topicProgress = topicProgress;
         existing.availableDays = availableDays;
         existing.scheduleVersion = scheduleVersion;
         existing.unplannedTaskCount = unplannedTaskCount;
-        existing.completed = existing.tasks.length > 0 && existing.tasks.every((task) => task.done);
+        existing.completed = existing.tasks.length === 5 && existing.tasks.every((task) => task.done);
         existing.generatedAt = new Date();
         await existing.save();
       } else {
@@ -475,10 +523,10 @@ router.post("/generate", protect, async (req, res) => {
           originalGoals: {
             dailyHours: hours,
             targetDate: target,
-            goal: req.user.goal,
-            level: req.user.level,
-            preferredLanguage: req.user.preferredLanguage,
-            studiedTopics: req.user.studiedTopics || []
+            goal: user.goal,
+            level: user.level,
+            preferredLanguage: user.preferredLanguage,
+            studiedTopics: user.studiedTopics || []
           },
           roadmap,
           topicProgress,
@@ -495,6 +543,7 @@ router.post("/generate", protect, async (req, res) => {
       data: plan,
       meta: {
         availableDays,
+        tasksPerDay: 5,
         targetDate: targetKey,
         dailyHours: hours,
         unplannedTaskCount,

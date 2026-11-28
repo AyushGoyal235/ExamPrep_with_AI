@@ -2,28 +2,47 @@
   const S = ExamStore;
   S.mountSidebar("planner");
   const $ = (id) => document.getElementById(id);
-  const today = new Date().toISOString().split("T")[0];
+  const dateKey = (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value === "string") {
+      const match = value.match(/^(\d{4}-\d{2}-\d{2})(?:$|T)/);
+      if (match) {
+        const parsed = new Date(`${match[1]}T00:00:00.000Z`);
+        return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === match[1]
+          ? match[1]
+          : null;
+      }
+    }
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+  };
+  const today = dateKey(new Date());
   let selectedPlanDate = today;
   let selectedPlanVersion = null;
   let currentProfile = null;
   const practiceUrl = (topic) =>
     `practice.html?mode=coding&topic=${encodeURIComponent(topic)}`;
 
+  async function loadCurrentProfile() {
+    const response = await fetch("/api/users/me", {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error("Unable to load your saved My Goals profile.");
+    const result = await response.json();
+    if (!result.data) throw new Error("Your saved My Goals profile is unavailable.");
+    currentProfile = result.data;
+    $("hoursSummary").textContent = `${currentProfile.dailyHours} hrs`;
+    $("generatePlan").title = currentProfile.targetDate ? "" : "Set a target date in My Goals first.";
+    return currentProfile;
+  }
+
   async function loadPlan(date = selectedPlanDate, versionIndex = null) {
     selectedPlanDate = date;
     selectedPlanVersion = versionIndex;
     $("hoursSummary").textContent = "Loading...";
     try {
-      const profileResponse = await fetch("/api/users/me", {
-        credentials: "same-origin",
-        cache: "no-store"
-      });
-      if (!profileResponse.ok) throw new Error("Unable to load your saved My Goals profile.");
-      const profileResult = await profileResponse.json();
-      currentProfile = profileResult.data;
-      $("hoursSummary").textContent = `${currentProfile.dailyHours} hrs`;
-      $("generatePlan").disabled = !currentProfile.targetDate;
-      $("generatePlan").title = currentProfile.targetDate ? "" : "Set a target date in My Goals first.";
+      await loadCurrentProfile();
 
       const response = await fetch(`/api/study-plan?date=${encodeURIComponent(selectedPlanDate)}`, {
         credentials: "same-origin"
@@ -146,7 +165,7 @@
     $("planDescription").textContent = tasks.length
       ? plan.archived
         ? `Read-only saved version ${plan.versionNumber} for ${selectedPlanDate}.`
-        : `Today: ${plannedMinutes} of ${dailyBudgetMinutes} available minutes · Focused on assessed needs and mistakes.`
+        : `${selectedPlanDate === today ? "Today" : selectedPlanDate}: ${plannedMinutes} of ${dailyBudgetMinutes} available minutes · Focused on assessed needs and mistakes.`
       : selectedPlanDate === today
         ? currentProfile?.targetDate
           ? "No saved tasks for today. Generate a schedule using your saved goals."
@@ -160,15 +179,22 @@
       return;
     }
 
-    $("planTasks").innerHTML = tasks.map((task, i) =>
-      `<label class="plan-task ${task.done ? "task-done" : ""}">
+    $("planTasks").innerHTML = tasks.map((task, i) => {
+      const questions = Array.isArray(task.leetcodeQuestions) && task.leetcodeQuestions.length
+        ? task.leetcodeQuestions
+        : task.leetcodeUrl
+          ? [{ title: task.title, url: task.leetcodeUrl }]
+          : [];
+      return `<label class="plan-task plan-task-card ${task.done ? "task-done" : ""}">
         <input type="checkbox" data-task="${S.escapeHTML(task.id)}" ${task.done ? "checked" : ""} ${plan.archived ? "disabled" : ""}>
         <span class="plan-task-number">${String(i + 1).padStart(2, "0")}</span>
-        <span class="plan-task-copy"><b>${S.escapeHTML(task.title)}</b><small>${S.escapeHTML(task.topic)} · ${task.minutes} minutes · Priority ${S.escapeHTML(task.priority || "medium")}</small><small>${S.escapeHTML(task.instructions || "")}</small></span>
-        ${task.leetcodeUrl ? `<a class="btn btn-outline btn-small" href="${S.escapeHTML(task.leetcodeUrl)}" target="_blank" rel="noopener noreferrer">Start / Continue</a>` : ""}
+        <span class="plan-task-copy"><b>${S.escapeHTML(task.title)}</b><small>${S.escapeHTML(task.topic)} · ${task.minutes} minutes · Priority ${S.escapeHTML(task.priority || "medium")}</small><small>${S.escapeHTML(task.instructions || "")}</small>
+          ${questions.length ? `<span class="plan-task-links" aria-label="LeetCode questions">${questions.map((question) => `<span class="plan-question-row"><span class="plan-question-title">${S.escapeHTML(question.title)}</span><a href="${S.escapeHTML(question.url)}" target="_blank" rel="noopener noreferrer">Open LeetCode ↗</a></span>`).join("")}</span>` : ""}
+        </span>
+        ${task.leetcodeUrl && !(task.leetcodeQuestions && task.leetcodeQuestions.length) ? `<a class="btn btn-outline btn-small" href="${S.escapeHTML(task.leetcodeUrl)}" target="_blank" rel="noopener noreferrer">Start / Continue</a>` : ""}
         <span class="task-status">${task.done ? "Completed" : "To do"}</span>
-      </label>`
-    ).join("");
+      </label>`;
+    }).join("");
 
     document.querySelectorAll("[data-task]").forEach((checkbox) => {
       checkbox.addEventListener("change", async () => {
@@ -190,15 +216,17 @@
   }
 
   async function generate(event) {
-    if (!currentProfile?.targetDate) {
-      alert("Set a target date in My Goals before generating your study plan.");
-      return;
-    }
-    selectedPlanDate = today;
-    selectedPlanVersion = null;
     const button = event?.currentTarget;
     if (button) button.disabled = true;
     try {
+      const profile = await loadCurrentProfile();
+      const targetKey = dateKey(profile.targetDate);
+      if (!targetKey) {
+        alert("Set a target date in My Goals before generating your study plan.");
+        return;
+      }
+      selectedPlanDate = today;
+      selectedPlanVersion = null;
       const response = await fetch("/api/study-plan/generate", {
         method: "POST",
         credentials: "same-origin",
@@ -207,7 +235,7 @@
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || "Unable to generate your study plan.");
-      await loadPlan(today);
+      await loadPlan(result.data?.date || today);
     } catch (error) {
       alert(error.message);
     } finally {

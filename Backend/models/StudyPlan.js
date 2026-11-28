@@ -41,6 +41,17 @@ const studyPlanTaskSchema = new mongoose.Schema(
       type: String,
       default: null
     },
+    leetcodeQuestions: {
+      type: [
+        {
+          slug: String,
+          title: String,
+          difficulty: { type: String, enum: ["Easy", "Medium", "Hard"] },
+          url: String
+        }
+      ],
+      default: []
+    },
     difficulty: {
       type: String,
       enum: ["Easy", "Medium", "Hard", null],

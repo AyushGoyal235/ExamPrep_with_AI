@@ -1399,6 +1399,20 @@ button {
     font-size:10px;
     color:var(--muted)
 }
+.plan-task-links {
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px 12px;
+    margin-top:7px
+}
+.plan-task-links > span {
+    font-size:10px;
+    color:var(--muted)
+}
+.plan-task-links a {
+    color:var(--purple);
+    font-weight:700
+}
 .task-status {
     font-size:10px;
     color:#9696aa
@@ -1421,6 +1435,94 @@ button {
 }
 .plan-panel .task-status {
     font-size:11px
+}
+.plan-task-card {
+    align-items:flex-start;
+    gap:10px;
+    padding:12px 14px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:#fff;
+    cursor:default;
+    transition:border-color .18s ease, box-shadow .18s ease
+}
+.plan-task-card:hover {
+    border-color:#d8d2fb;
+    box-shadow:0 6px 18px #2b23520b
+}
+.plan-task-card input {
+    flex:0 0 16px;
+    margin-top:3px
+}
+.plan-task-card .plan-task-number {
+    flex:0 0 22px;
+    padding-top:2px;
+    font-size:10px
+}
+.plan-task-card .plan-task-copy {
+    min-width:0
+}
+.plan-task-card .plan-task-copy > b {
+    margin-bottom:3px;
+    font-size:13px;
+    line-height:1.4
+}
+.plan-task-card .plan-task-copy > small {
+    margin-top:3px;
+    font-size:11px;
+    line-height:1.45
+}
+.plan-task-card .plan-task-links {
+    display:grid;
+    gap:4px;
+    margin-top:8px
+}
+.plan-task-card .plan-question-row {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    min-width:0;
+    padding:5px 8px;
+    border-radius:7px;
+    background:#f8f7fd;
+    color:var(--text);
+    font-size:11px
+}
+.plan-task-card .plan-question-title {
+    flex:1;
+    min-width:0;
+    overflow-wrap:anywhere;
+    line-height:1.35
+}
+.plan-task-card .plan-question-row a {
+    flex:0 0 auto;
+    white-space:nowrap;
+    font-size:10px
+}
+.plan-task-card .task-status {
+    flex:0 0 auto;
+    padding-top:3px;
+    font-size:10px
+}
+@media(max-width:540px) {
+    .plan-task-card {
+        gap:8px;
+        padding:11px 10px
+    }
+    .plan-task-card .plan-task-number {
+        flex-basis:18px
+    }
+    .plan-task-card .plan-question-row {
+        gap:8px;
+        padding:5px 6px
+    }
+    .plan-task-card .plan-question-row a {
+        font-size:9px
+    }
+    .plan-task-card .task-status {
+        display:none
+    }
 }
 .two-note {
     display:grid;

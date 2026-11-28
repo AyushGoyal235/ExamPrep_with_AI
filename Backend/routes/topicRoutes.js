@@ -1,41 +1,39 @@
 const express = require("express");
-const { UserTopicProgress, Attempt, Question } = require("../models");
+const { UserTopicProgress, Attempt, Question, Assessment } = require("../models");
 const { protect } = require("../middleware/authMiddleware");
+const {
+  TOPIC_NAMES,
+  canonicalTopicName,
+  aggregatePracticeAttempts,
+  mergeProgressRows,
+  latestBaselineByTopic,
+  topicMasteryScore
+} = require("../utils/topicProgress");
 
 const router = express.Router();
-
-const TOPICS = [
-  "Arrays",
-  "Strings",
-  "Hashing",
-  "Binary Search",
-  "Linked List",
-  "Trees",
-  "Graphs",
-  "Dynamic Programming"
-];
 
 router.get("/mastery", protect, async (req, res) => {
   try {
     const userId = req.user._id;
-    const [progressRows, attempts] = await Promise.all([
+    const [progressRows, attempts, assessment] = await Promise.all([
       UserTopicProgress.find({ userId }).lean(),
-      Attempt.find({ userId }).select("topic correct questionId").lean()
+      Attempt.find({ userId, source: "practice" }).select("topic correct questionId").lean(),
+      Assessment.findOne({ userId }).sort({ completedAt: -1 }).lean()
     ]);
 
-    const progressMap = new Map(progressRows.map((row) => [row.topic, row]));
-    const topicStats = TOPICS.map((topic) => {
+    const progressMap = mergeProgressRows(progressRows);
+    const practiceMap = aggregatePracticeAttempts(attempts);
+    const baselineMap = latestBaselineByTopic(assessment);
+    const topicStats = TOPIC_NAMES.map((topic) => {
       const progress = progressMap.get(topic);
-      const topicAttempts = attempts.filter((attempt) => attempt.topic === topic);
-      const correct = topicAttempts.filter((attempt) => attempt.correct).length;
-      const attemptedQuestions = new Set(
-        topicAttempts.map((attempt) => attempt.questionId.toString())
-      ).size;
-      const accuracy = topicAttempts.length
-        ? Math.round((correct / topicAttempts.length) * 100)
-        : 0;
-      const masteryScore = progress ? progress.masteryScore : 0;
-      const hasActivity = topicAttempts.length > 0 || (progress?.totalAttempts || 0) > 0;
+      const practice = practiceMap.get(topic);
+      const baseline = baselineMap.get(topic);
+      const masteryScore = topicMasteryScore(progress, practice, baseline);
+      const accuracy = practice
+        ? practice.accuracy
+        : baseline?.accuracy ?? 0;
+      const attemptedQuestions = practice?.totalSolved || 0;
+      const hasActivity = (practice?.total || 0) > 0 || baseline !== undefined || (progress?.totalAttempts || 0) > 0;
       const classification = !hasActivity
         ? "unassessed"
         : masteryScore >= 70
@@ -48,9 +46,9 @@ router.get("/mastery", protect, async (req, res) => {
         topic,
         masteryScore,
         accuracy,
-        attempts: topicAttempts.length,
+        attempts: practice?.total || 0,
         attemptedQuestions,
-        solvedQuestions: progress ? progress.totalSolved : 0,
+        solvedQuestions: practice?.totalSolved || 0,
         classification
       };
     });

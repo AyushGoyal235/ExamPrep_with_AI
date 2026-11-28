@@ -83,7 +83,7 @@
     $("codingPagination").hidden = true;
     $("codingQuestionList").innerHTML = `<div class="empty-state"><p>Loading coding questions...</p></div>`;
     try {
-      const response = await fetch(`/api/questions/leetcode/bank?${params}`, { credentials: "same-origin" });
+      const response = await fetch(`/api/questions/leetcode/bank?${params}`, { credentials: "same-origin", cache: "no-store" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Unable to load coding questions.");
       $("codingQuestionCount").textContent = `${result.total} questions`;
@@ -166,7 +166,7 @@
     $("mcqPagination").hidden = true;
     $("questionList").innerHTML = `<div class="empty-state"><p>Loading concept MCQs...</p></div>`;
     try {
-      const response = await fetch(`/api/questions?${params}`, { credentials: "same-origin" });
+      const response = await fetch(`/api/questions?${params}`, { credentials: "same-origin", cache: "no-store" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Unable to load MCQs.");
       const totalCount = Number(result.total) || 0;

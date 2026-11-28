@@ -1,6 +1,13 @@
 const express = require("express");
 const { protect } = require("../middleware/authMiddleware");
-const { UserTopicProgress, User } = require("../models");
+const { UserTopicProgress, User, Attempt, Assessment } = require("../models");
+const {
+  TOPIC_NAMES,
+  mergeProgressRows,
+  aggregatePracticeAttempts,
+  latestBaselineByTopic,
+  topicMasteryScore
+} = require("../utils/topicProgress");
 
 const router = express.Router();
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
@@ -180,16 +187,33 @@ router.post("/message", protect, async (req, res) => {
     let profileContext = "";
     if (/\b(my progress|my weak|my weakest|my goal|my study plan|my profile)\b/i.test(message)) {
       let user;
-      let weakProgress;
+      let weakProgress = [];
       try {
-        [user, weakProgress] = await Promise.all([
+        const [profileUser, progressRows, practiceAttempts, assessment] = await Promise.all([
           User.findById(req.user._id).select("goal level dailyHours preferredLanguage").lean(),
-          UserTopicProgress.find({ userId: req.user._id })
-            .sort({ masteryScore: 1 })
-            .limit(3)
-            .select("topic masteryScore accuracy totalAttempts")
-            .lean()
+          UserTopicProgress.find({ userId: req.user._id }).lean(),
+          Attempt.find({ userId: req.user._id, source: "practice" }).select("topic correct questionId").lean(),
+          Assessment.findOne({ userId: req.user._id }).sort({ completedAt: -1 }).lean()
         ]);
+        user = profileUser;
+        const progressMap = mergeProgressRows(progressRows);
+        const practiceMap = aggregatePracticeAttempts(practiceAttempts);
+        const baselineMap = latestBaselineByTopic(assessment);
+        weakProgress = TOPIC_NAMES.map((topic) => {
+          const progress = progressMap.get(topic);
+          const practice = practiceMap.get(topic);
+          const baseline = baselineMap.get(topic);
+          return {
+            topic,
+            masteryScore: topicMasteryScore(progress, practice, baseline),
+            accuracy: practice?.accuracy ?? baseline?.accuracy ?? 0,
+            totalAttempts: practice?.total || 0
+          };
+        }).filter((row) =>
+          row.masteryScore > 0 || row.totalAttempts > 0
+        ).sort((a, b) =>
+          a.masteryScore - b.masteryScore
+        ).slice(0, 3);
       } catch {
         return sendGeminiError(res, 503, "PROFILE_DATA_UNAVAILABLE", "Your progress data could not be loaded. Please try again.");
       }

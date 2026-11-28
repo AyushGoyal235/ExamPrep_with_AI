@@ -220,6 +220,17 @@
     );
   }
 
+  function avatarInitials(name) {
+    return String(name || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+  }
+
   function mountSidebar(active) {
     const el = document.getElementById("sidebarMount");
     if (!el) return;
@@ -244,16 +255,7 @@
         <a class="nav-link ${active === "mentor" ? "active" : ""}" href="mentor.html">✦ AI DSA Mentor</a>
       </nav>
       <div class="sidebar-bottom">
-        <div class="avatar">
-          ${escapeHTML(
-            (state.profile.name || "")
-              .split(/\s+/)
-              .map((x) => x[0])
-              .join("")
-              .slice(0, 2)
-              .toUpperCase()
-          )}
-        </div>
+        <div class="avatar">${escapeHTML(avatarInitials(state.profile.name))}</div>
         <div>
           <b>${escapeHTML(state.profile.name || "Loading...")}</b>
           <small id="sidebarWorkspace">Loading profile...</small>
@@ -278,7 +280,7 @@
         if (!response.ok) throw new Error(result.message || "Unable to load your profile.");
         if (!result?.data) throw new Error("The profile response was empty.");
         const name = result.data.name;
-        const avatar = name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+        const avatar = avatarInitials(name);
         const nameElement = el.querySelector(".sidebar-bottom b");
         const avatarElement = el.querySelector(".avatar");
         const workspaceElement = el.querySelector("#sidebarWorkspace");
@@ -332,6 +334,7 @@
     readiness,
     weakTopic,
     escapeHTML,
+    avatarInitials,
     mountSidebar
   };
 })();

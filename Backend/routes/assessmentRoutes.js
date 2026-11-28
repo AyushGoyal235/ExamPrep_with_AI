@@ -10,6 +10,11 @@ const {
   RevisionQueue,
   AssessmentDraft
 } = require("../models");
+const {
+  canonicalTopicName,
+  aggregatePracticeAttempts,
+  baselineMastery
+} = require("../utils/topicProgress");
 
 const router = express.Router();
 const ASSESSMENT_QUESTION_COUNT = 15;
@@ -336,27 +341,20 @@ router.post("/submit", protect, async (req, res) => {
         timeTaken
       });
 
+      const canonicalTopic = canonicalTopicName(q.topic) || q.topic;
       questionSummaries.push({
         questionId: q._id,
-        topic: q.topic,
+        topic: canonicalTopic,
         difficulty: q.difficulty
       });
 
       // Track topic stats
-      if (!topicStats[q.topic]) {
-        topicStats[q.topic] = { total: 0, correct: 0, newlySolved: 0 };
+      if (!topicStats[canonicalTopic]) {
+        topicStats[canonicalTopic] = { total: 0, correct: 0 };
       }
-      topicStats[q.topic].total += 1;
+      topicStats[canonicalTopic].total += 1;
       if (isCorrect) {
-        topicStats[q.topic].correct += 1;
-        const previouslySolved = await Attempt.exists({
-          userId,
-          questionId: q._id,
-          correct: true
-        });
-        if (!previouslySolved) {
-          topicStats[q.topic].newlySolved += 1;
-        }
+        topicStats[canonicalTopic].correct += 1;
       }
 
       // Prepare detailed feedback with explanation (only revealed upon submission)
@@ -364,7 +362,7 @@ router.post("/submit", protect, async (req, res) => {
         questionId: q._id,
         title: q.title,
         description: q.description,
-        topic: q.topic,
+        topic: canonicalTopic,
         difficulty: q.difficulty,
         options: q.options,
         selectedOption,
@@ -381,7 +379,7 @@ router.post("/submit", protect, async (req, res) => {
         correct: isCorrect,
         selectedOption,
         timeTaken,
-        topic: q.topic,
+        topic: canonicalTopic,
         difficulty: q.difficulty,
         source: "assessment"
       });
@@ -397,7 +395,7 @@ router.post("/submit", protect, async (req, res) => {
               attemptHistory: []
             },
             $set: {
-              topic: q.topic,
+              topic: canonicalTopic,
               difficulty: q.difficulty,
               nextRevisionDate: new Date(Date.now() + 24 * 60 * 60 * 1000), // Next day
               status: "due"
@@ -415,13 +413,14 @@ router.post("/submit", protect, async (req, res) => {
     const topicWiseResults = [];
     const strongTopics = [];
     const weakTopics = [];
+    const practiceAttempts = await Attempt.find({
+      userId,
+      source: "practice"
+    }).select("topic correct questionId").lean();
+    const practiceByTopic = aggregatePracticeAttempts(practiceAttempts);
 
     for (const [topic, stats] of Object.entries(topicStats)) {
-      const topicAccuracy = Math.round((stats.correct / stats.total) * 100);
-      // Baseline mastery formula from assessment:
-      // Accurate answers establish a solid starting baseline (e.g., 60-90%),
-      // while incorrect answers start at 20-30% to guide recommendations.
-      const initialMastery = Math.min(100, Math.max(15, Math.round(topicAccuracy * 0.75 + 15)));
+      const { accuracy: topicAccuracy, initialMastery } = baselineMastery(stats.correct, stats.total);
 
       topicWiseResults.push({
         topic,
@@ -437,24 +436,47 @@ router.post("/submit", protect, async (req, res) => {
         weakTopics.push(topic);
       }
 
-      // Persist / update UserTopicProgress
-      await UserTopicProgress.findOneAndUpdate(
-        { userId, topic },
-        {
-          $inc: {
-            totalAttempts: stats.total,
-            totalSolved: stats.newlySolved || 0,
-            correct: stats.correct,
-            wrong: stats.total - stats.correct
+      const practice = practiceByTopic.get(topic);
+      const existingProgress = await UserTopicProgress.findOne({ userId, topic });
+
+      if (practice?.total) {
+        await UserTopicProgress.findOneAndUpdate(
+          { userId, topic },
+          {
+            $set: {
+              totalAttempts: practice.total,
+              totalSolved: practice.totalSolved,
+              correct: practice.correct,
+              wrong: practice.total - practice.correct,
+              accuracy: practice.accuracy,
+              masteryScore: existingProgress?.masteryScore ?? initialMastery,
+              baselineMasteryScore: initialMastery,
+              baselineAccuracy: topicAccuracy,
+              lastPracticed: existingProgress?.lastPracticed || new Date()
+            }
           },
-          $set: {
-            accuracy: topicAccuracy,
-            masteryScore: initialMastery,
-            lastPracticed: new Date()
-          }
-        },
-        { upsert: true, new: true }
-      );
+          { upsert: true, new: true }
+        );
+      } else {
+        await UserTopicProgress.findOneAndUpdate(
+          { userId, topic },
+          {
+            $set: {
+              totalAttempts: 0,
+              totalSolved: 0,
+              correct: 0,
+              wrong: 0,
+              accuracy: 0,
+              masteryScore: initialMastery,
+              baselineMasteryScore: initialMastery,
+              baselineAccuracy: topicAccuracy,
+              lastPracticed: existingProgress?.lastPracticed || null
+            }
+          },
+          { upsert: true, new: true }
+        );
+
+      }
     }
 
     // Save Assessment record

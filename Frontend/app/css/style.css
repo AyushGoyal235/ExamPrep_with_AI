@@ -1212,6 +1212,21 @@ button {
 .note-box p {
     margin:4px 0 0
 }
+#howToUsePanel .workflow-grid {
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:12px
+}
+@media(max-width:1150px) {
+  #howToUsePanel .workflow-grid {
+    grid-template-columns:repeat(2, minmax(0, 1fr))
+  }
+}
+@media(max-width:540px) {
+  #howToUsePanel .workflow-grid {
+    grid-template-columns:1fr
+  }
+}
 .modal {
     position:fixed;
     inset:0;

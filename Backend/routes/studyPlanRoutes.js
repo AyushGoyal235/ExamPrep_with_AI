@@ -2,30 +2,19 @@ const express = require("express");
 const { StudyPlan, UserTopicProgress, RevisionQueue, LeetCodeProgress, Assessment, Attempt } = require("../models");
 const leetCodeBank = require("../data/leetcodeQuestionBank");
 const { protect } = require("../middleware/authMiddleware");
+const {
+  normalizeTopicName,
+  aggregatePracticeAttempts,
+  finiteScore,
+  baselineMastery,
+  topicMasteryScore
+} = require("../utils/topicProgress");
 
 const router = express.Router();
 const DIFFICULTY_ORDER = { Easy: 0, Medium: 1, Hard: 2 };
 
 function dateKey(date = new Date()) {
   return date.toISOString().split("T")[0];
-}
-
-function finiteScore(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const score = Number(value);
-  return Number.isFinite(score) ? score : null;
-}
-
-function normalizeTopicName(topic) {
-  const normalized = String(topic || "")
-    .trim()
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .replace(/\s+/g, " ");
-  if (normalized === "dp") return "dynamic programming";
-  return normalized.replace(/s$/, "");
 }
 
 function getSupportedTopicNames(user) {
@@ -47,7 +36,14 @@ function getTopicInsights(progressRows, assessment, attempts, supportedTopics, i
     progressRows.map((row) => [normalizeTopicName(row.topic), row])
   );
   const assessmentByTopic = new Map(
-    (assessment?.topicWiseResults || []).map((row) => [normalizeTopicName(row.topic), row])
+    (assessment?.topicWiseResults || []).map((row) => {
+      const total = finiteScore(row.total) ?? 0;
+      const correct = finiteScore(row.correct) ?? 0;
+      return [normalizeTopicName(row.topic), {
+        ...row,
+        initialMastery: baselineMastery(correct, total).initialMastery
+      }];
+    })
   );
   const attemptByTopic = new Map();
   for (const attempt of attempts) {
@@ -78,14 +74,10 @@ function getTopicInsights(progressRows, assessment, attempts, supportedTopics, i
     const progress = progressByTopic.get(topicKey);
     const assessed = assessmentByTopic.get(topicKey);
     const practice = attemptByTopic.get(topicKey);
-    const mastery = finiteScore(progress?.masteryScore) ?? finiteScore(assessed?.initialMastery);
-    const accuracy = progress?.totalAttempts > 0
-      ? finiteScore(progress.accuracy)
-      : finiteScore(assessed?.accuracy) ?? (
-        practice?.total
-          ? Math.round((practice.correct / practice.total) * 100)
-          : null
-      );
+    const mastery = topicMasteryScore(progress, practice, assessed);
+    const accuracy = practice?.total
+      ? Math.round((practice.correct / practice.total) * 100)
+      : finiteScore(assessed?.accuracy);
     const hasEvidence = mastery !== null || accuracy !== null;
     if (!hasEvidence && !includeAll) continue;
 

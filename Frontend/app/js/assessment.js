@@ -406,6 +406,8 @@
     document.getElementById("statIncorrect").textContent = incorrectCount;
     document.getElementById("statUnanswered").textContent = unansweredCount;
     document.getElementById("statAccuracyValue").textContent = `${accuracy}%`;
+    document.getElementById("baselineScoreBadge").textContent =
+      `BASELINE ${score}/${totalQuestions} · ${accuracy}%`;
     document.getElementById("resultFeedbackText").textContent =
       `Assessment complete: ${score} of ${totalQuestions} answers were correct. Review the topic breakdown and use the recommendations below for your next study session.`;
 
@@ -440,7 +442,13 @@
     // Topic Performance Breakdown Bars
     const colors = ["#7567e8", "#8d7ff0", "#a99ef5", "#bcb4f8", "#d0cbfb", "#dedbfc", "#9284f6", "#7e70e9"];
     const breakdownEl = document.getElementById("topicBreakdownContainer");
-    const topicWiseResults = Array.isArray(data.topicWiseResults) ? data.topicWiseResults : [];
+    const topicWiseResults = (Array.isArray(data.topicWiseResults) ? data.topicWiseResults : [])
+      .map((tw) => ({
+        ...tw,
+        initialMastery: Number(tw.correct) === 0
+          ? 0
+          : Number(tw.initialMastery) || 0
+      }));
     breakdownEl.innerHTML = topicWiseResults
       .map((tw, idx) => {
         const bg = colors[idx % colors.length];

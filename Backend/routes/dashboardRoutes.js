@@ -1,9 +1,15 @@
 const express = require("express");
-const { Attempt, UserTopicProgress, StudyPlan, RevisionQueue } = require("../models");
+const { Attempt, UserTopicProgress, StudyPlan, RevisionQueue, Assessment } = require("../models");
 const { protect } = require("../middleware/authMiddleware");
+const {
+  TOPIC_NAMES,
+  aggregatePracticeAttempts,
+  mergeProgressRows,
+  latestBaselineByTopic,
+  topicMasteryScore
+} = require("../utils/topicProgress");
 
 const router = express.Router();
-const TOPICS = ["Arrays", "Strings", "Hashing", "Binary Search", "Linked List", "Trees", "Graphs", "Dynamic Programming"];
 
 function todayKey(date = new Date()) {
   return date.toISOString().split("T")[0];
@@ -15,8 +21,8 @@ router.get("/", protect, async (req, res) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const [attempts, progress, todayPlan, revisionCount] = await Promise.all([
-      Attempt.find({ userId })
+    const [attempts, progress, todayPlan, revisionCount, latestAssessment] = await Promise.all([
+      Attempt.find({ userId, source: "practice" })
         .sort({ createdAt: -1 })
         .populate("questionId", "title topic difficulty")
         .lean(),
@@ -25,7 +31,8 @@ router.get("/", protect, async (req, res) => {
       RevisionQueue.countDocuments({
         userId,
         status: { $in: ["due", "overdue", "upcoming"] }
-      })
+      }),
+      Assessment.findOne({ userId }).sort({ completedAt: -1 }).lean()
     ]);
 
     const correctAttempts = attempts.filter((attempt) => attempt.correct);
@@ -39,22 +46,26 @@ router.get("/", protect, async (req, res) => {
     const todayAttempts = attempts.filter((attempt) =>
       new Date(attempt.createdAt) >= today
     );
-    const weakestTopics = progress
-      .slice()
+    const progressMap = mergeProgressRows(progress);
+    const practiceMap = aggregatePracticeAttempts(attempts);
+    const baselineMap = latestBaselineByTopic(latestAssessment);
+    const topicProgress = TOPIC_NAMES.map((topic) => {
+      const row = progressMap.get(topic);
+      const practice = practiceMap.get(topic);
+      const baseline = baselineMap.get(topic);
+      return {
+        topic,
+        masteryScore: topicMasteryScore(row, practice, baseline),
+        accuracy: practice?.accuracy ?? baseline?.accuracy ?? 0,
+        totalSolved: practice?.totalSolved || 0,
+        totalAttempts: practice?.total || 0
+      };
+    });
+    const weakestTopics = topicProgress
+      .filter((row) => row.masteryScore > 0 || row.totalAttempts > 0)
       .sort((a, b) => a.masteryScore - b.masteryScore)
       .slice(0, 3)
       .map((row) => row.topic);
-    const progressMap = new Map(progress.map((row) => [row.topic, row]));
-    const topicProgress = TOPICS.map((topic) => {
-      const row = progressMap.get(topic);
-      return {
-        topic,
-        masteryScore: row?.masteryScore || 0,
-        accuracy: row?.accuracy || 0,
-        totalSolved: row?.totalSolved || 0,
-        totalAttempts: row?.totalAttempts || 0
-      };
-    });
     const masteryAverage = topicProgress.length
       ? Math.round(topicProgress.reduce((sum, row) => sum + row.masteryScore, 0) / topicProgress.length)
       : 0;

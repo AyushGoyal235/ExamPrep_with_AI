@@ -5,13 +5,14 @@
 
   async function render() {
     try {
-      const response = await fetch("/api/dashboard", { credentials: "same-origin" });
+      const response = await fetch("/api/dashboard", { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error("Unable to load dashboard data.");
       const result = await response.json();
       const data = result.data;
 
       $("greeting").textContent = `Welcome back, ${data.profile.name || "there"} 👋`;
-      $("sidebarName") && data.profile.name && ($("sidebarName").textContent = data.profile.name);
+      if ($("sidebarName")) $("sidebarName").textContent = data.profile.name || "Loading...";
+      if ($("sidebarAvatar")) $("sidebarAvatar").textContent = S.avatarInitials(data.profile.name);
       const weakest = data.weakestTopics[0] || null;
       $("heroText").textContent = weakest
         ? `You are preparing for ${data.profile.goal || "placement preparation"}. Focus on ${weakest} and keep today's goal realistic.`
@@ -58,4 +59,7 @@
   }
 
   render();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) render();
+  });
 })();

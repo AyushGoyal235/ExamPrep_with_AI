@@ -5,7 +5,7 @@
 
   async function loadRevision() {
     try {
-      const response = await fetch("/api/revision", { credentials: "same-origin" });
+      const response = await fetch("/api/revision", { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error("Unable to load revision queue.");
       const result = await response.json();
       render(result.data);
@@ -18,6 +18,13 @@
   function render(data) {
     const entries = [...data.due, ...data.upcoming];
     $("revisionTotal").textContent = entries.length;
+    const weakTopics = Array.isArray(data.weakTopics) ? data.weakTopics : [];
+    const weakContainer = $("revisionWeakTopics");
+    if (weakContainer) {
+      weakContainer.textContent = weakTopics.length
+        ? `Weak topics: ${weakTopics.map((item) => `${item.topic} (${item.masteryScore}% mastery)`).join(", ")}`
+        : "No weak topics identified yet.";
+    }
     const completedContainer = $("completedRevisionList");
     completedContainer.innerHTML = data.completed.length
       ? data.completed.map((entry) => {
@@ -81,5 +88,8 @@
     });
   }
 
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) loadRevision();
+  });
   loadRevision();
 })();

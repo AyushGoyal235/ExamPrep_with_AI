@@ -54,6 +54,18 @@ const userTopicProgressSchema = new mongoose.Schema(
       min: 0,
       max: 100
     },
+    baselineMasteryScore: {
+      type: Number,
+      default: null,
+      min: 0,
+      max: 100
+    },
+    baselineAccuracy: {
+      type: Number,
+      default: null,
+      min: 0,
+      max: 100
+    },
     lastPracticed: {
       type: Date,
       default: null

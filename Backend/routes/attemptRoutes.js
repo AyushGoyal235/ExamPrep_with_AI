@@ -1,7 +1,13 @@
 const express = require("express");
 const mongoose = require("mongoose");
-const { Attempt, Question, UserTopicProgress, RevisionQueue } = require("../models");
+const { Attempt, Question, UserTopicProgress, RevisionQueue, Assessment } = require("../models");
 const { protect } = require("../middleware/authMiddleware");
+const {
+  canonicalTopicName,
+  aggregatePracticeAttempts,
+  latestBaselineByTopic,
+  practiceMastery
+} = require("../utils/topicProgress");
 
 const router = express.Router();
 
@@ -61,57 +67,41 @@ router.post("/", protect, async (req, res) => {
       selectedOption: optionNum,
       timeTaken: safeTimeTaken,
       attemptNumber,
-      topic: question.topic,
+      topic: canonicalTopicName(question.topic) || question.topic,
       difficulty: question.difficulty,
       source: "practice"
     });
-    const firstCorrectSolve = isCorrect
-      ? await Attempt.countDocuments({
-          userId,
-          questionId: question._id,
-          correct: true
-        }) === 1
-      : false;
-
-    // Update additive topic counters atomically.
-    await UserTopicProgress.findOneAndUpdate(
-      { userId, topic: question.topic },
-      {
-        $inc: {
-          totalAttempts: 1,
-          totalSolved: firstCorrectSolve ? 1 : 0,
-          correct: isCorrect ? 1 : 0,
-          wrong: isCorrect ? 0 : 1
-        },
-        $set: {
-          lastPracticed: new Date()
-        }
-      },
-      { upsert: true, new: true }
-    );
-
-    const existingProgress = await UserTopicProgress.findOne({
+    const topic = canonicalTopicName(question.topic) || question.topic;
+    const practiceAttempts = await Attempt.find({
       userId,
-      topic: question.topic
-    });
-    const totalAttempts = existingProgress.totalAttempts;
-    const totalCorrect = existingProgress.correct;
-    const accuracy = totalAttempts > 0
-      ? Math.round((totalCorrect / totalAttempts) * 100)
-      : 0;
+      source: "practice"
+    }).select("topic correct questionId").lean();
+    const practiceByTopic = aggregatePracticeAttempts(practiceAttempts);
+    const practice = practiceByTopic.get(topic);
+    const existingProgress = await UserTopicProgress.findOne({ userId, topic });
 
     // Weighted topic mastery update
-    // Difficulty weights: Easy = 1.0, Medium = 1.25, Hard = 1.5
-    const diffMultiplier = question.difficulty === "Hard" ? 1.5 : question.difficulty === "Medium" ? 1.25 : 1.0;
-    const previousScore = existingProgress ? existingProgress.masteryScore : 20;
-    const scoreDelta = isCorrect ? Math.round(5 * diffMultiplier) : -Math.round(3 * diffMultiplier);
-    const updatedMastery = Math.max(0, Math.min(100, previousScore + scoreDelta));
+    let previousScore = existingProgress?.masteryScore ?? 20;
+    if (!existingProgress) {
+      const latestAssessment = await Assessment.findOne({ userId })
+        .sort({ completedAt: -1 })
+        .lean();
+      const baseline = latestBaselineByTopic(latestAssessment).get(topic);
+      if (baseline?.initialMastery !== null && baseline?.initialMastery !== undefined) {
+        previousScore = baseline.initialMastery;
+      }
+    }
+    const updatedMastery = practiceMastery(previousScore, isCorrect, question.difficulty);
 
     await UserTopicProgress.findOneAndUpdate(
-      { userId, topic: question.topic },
+      { userId, topic },
       {
         $set: {
-          accuracy,
+          totalAttempts: practice?.total || 0,
+          totalSolved: practice?.totalSolved || 0,
+          correct: practice?.correct || 0,
+          wrong: (practice?.total || 0) - (practice?.correct || 0),
+          accuracy: practice?.accuracy || 0,
           masteryScore: updatedMastery,
           lastPracticed: new Date()
         }
@@ -130,7 +120,7 @@ router.post("/", protect, async (req, res) => {
             intervalDays: 1
           },
           $set: {
-            topic: question.topic,
+            topic,
             difficulty: question.difficulty,
             nextRevisionDate: new Date(Date.now() + 24 * 60 * 60 * 1000), // Next day
             status: "due",

@@ -6,9 +6,9 @@
   async function loadProgress() {
     try {
       const [dashboardResponse, topicResponse, attemptsResponse] = await Promise.all([
-        fetch("/api/dashboard", { credentials: "same-origin" }),
-        fetch("/api/topics/mastery", { credentials: "same-origin" }),
-        fetch("/api/attempts?limit=20", { credentials: "same-origin" })
+        fetch("/api/dashboard", { credentials: "same-origin", cache: "no-store" }),
+        fetch("/api/topics/mastery", { credentials: "same-origin", cache: "no-store" }),
+        fetch("/api/attempts?limit=20", { credentials: "same-origin", cache: "no-store" })
       ]);
       if (!dashboardResponse.ok || !topicResponse.ok || !attemptsResponse.ok) {
         throw new Error("Unable to load progress data.");
@@ -78,5 +78,8 @@
     resetButton.textContent = "Refresh";
     resetButton.addEventListener("click", loadProgress);
   }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) loadProgress();
+  });
   loadProgress();
 })();

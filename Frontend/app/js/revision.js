@@ -5,7 +5,10 @@
 
   async function loadRevision() {
     try {
-      const response = await fetch("/api/revision", { credentials: "same-origin", cache: "no-store" });
+      const response = await fetch("/api/revision", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
       if (!response.ok) throw new Error("Unable to load revision queue.");
       const result = await response.json();
       render(result.data);
@@ -27,9 +30,10 @@
     }
     const completedContainer = $("completedRevisionList");
     completedContainer.innerHTML = data.completed.length
-      ? data.completed.map((entry) => {
-          const question = entry.questionId || {};
-          return `<article class="revision-item">
+      ? data.completed
+          .map((entry) => {
+            const question = entry.questionId || {};
+            return `<article class="revision-item">
             <div class="revision-item-icon">✓</div>
             <div class="revision-item-copy">
               <div class="question-card-top"><span class="topic-tag">${S.escapeHTML(entry.topic)}</span><span class="pill pill-purple">Completed</span></div>
@@ -37,7 +41,8 @@
               <p>Last reviewed ${entry.lastReviewedAt ? new Date(entry.lastReviewedAt).toLocaleDateString() : "recently"}.</p>
             </div>
           </article>`;
-        }).join("")
+          })
+          .join("")
       : `<div class="empty-state compact-empty">Completed revisions will appear here.</div>`;
 
     if (!entries.length) {
@@ -46,10 +51,16 @@
       return;
     }
 
-    $("revisionList").innerHTML = entries.map((entry) => {
-      const question = entry.questionId || {};
-      const dueLabel = entry.status === "overdue" ? "Overdue" : entry.status === "due" ? "Due" : "Upcoming";
-      return `<article class="revision-item">
+    $("revisionList").innerHTML = entries
+      .map((entry) => {
+        const question = entry.questionId || {};
+        const dueLabel =
+          entry.status === "overdue"
+            ? "Overdue"
+            : entry.status === "due"
+              ? "Due"
+              : "Upcoming";
+        return `<article class="revision-item">
         <div class="revision-item-icon">↻</div>
         <div class="revision-item-copy">
           <div class="question-card-top"><span class="topic-tag">${S.escapeHTML(entry.topic)}</span><span class="difficulty difficulty-${entry.difficulty.toLowerCase()}">${dueLabel}</span></div>
@@ -61,7 +72,8 @@
           <button class="btn btn-primary btn-small" data-reviewed="${entry._id}">Mark revised ✓</button>
         </div>
       </article>`;
-    }).join("");
+      })
+      .join("");
 
     document.querySelectorAll("[data-practice]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -74,11 +86,15 @@
       button.addEventListener("click", async () => {
         button.disabled = true;
         try {
-          const response = await fetch(`/api/revision/${encodeURIComponent(button.dataset.reviewed)}/revise`, {
-            method: "PATCH",
-            credentials: "same-origin"
-          });
-          if (!response.ok) throw new Error("Unable to update this revision item.");
+          const response = await fetch(
+            `/api/revision/${encodeURIComponent(button.dataset.reviewed)}/revise`,
+            {
+              method: "PATCH",
+              credentials: "same-origin",
+            },
+          );
+          if (!response.ok)
+            throw new Error("Unable to update this revision item.");
           await loadRevision();
         } catch (error) {
           alert(error.message);

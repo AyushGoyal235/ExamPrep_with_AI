@@ -242,9 +242,6 @@ router.post("/message", protect, async (req, res) => {
       invalidJsonResponse = false;
       requestStartedAt = Date.now();
       const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
-      console.info(
-        `[Gemini] Request started model=${configuredModel} attempt=${retryCount + 1}/${MAX_GEMINI_RETRIES + 1} timeoutMs=${GEMINI_TIMEOUT_MS}`
-      );
       try {
         response = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${configuredModel}:generateContent`,

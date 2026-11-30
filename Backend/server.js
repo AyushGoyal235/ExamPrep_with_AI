@@ -94,34 +94,6 @@ app.use((req, res) => {
 });
 
 
-// =====================================
-// RAM MONITORING
-// =====================================
-
-function checkMemoryUsage() {
-
-  const memory = process.memoryUsage();
-
-  const ramUsed = (memory.rss / 1024 / 1024).toFixed(2);
-
-  const heapUsed = (memory.heapUsed / 1024 / 1024).toFixed(2);
-
-  const heapTotal = (memory.heapTotal / 1024 / 1024).toFixed(2);
-
-  const external = (memory.external / 1024 / 1024).toFixed(2);
-
-  console.log("\n========== EXAMPREPAI RAM MONITOR ==========");
-
-  console.log(`Total RAM Used (RSS): ${ramUsed} MB`);
-
-  console.log(`JavaScript Heap Used: ${heapUsed} MB`);
-
-  console.log(`JavaScript Heap Total: ${heapTotal} MB`);
-
-  console.log(`External Memory: ${external} MB`);
-
-  console.log("============================================\n");
-}
 
 
 // =====================================
@@ -142,14 +114,6 @@ async function startServer() {
     app.listen(PORT, () => {
 
       console.log(`ExamPrepAI server running on port ${PORT}`);
-
-      console.log("RAM Monitoring Started");
-
-      // First RAM reading
-      checkMemoryUsage();
-
-      // Check RAM every 60 seconds
-      setInterval(checkMemoryUsage, 60000);
 
     });
 
